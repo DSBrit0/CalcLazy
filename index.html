@@ -250,6 +250,16 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .asset-toggles{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
 .asset-toggle{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:12px;font-family:inherit;cursor:pointer;border:1px solid;background:none;font-weight:500;transition:opacity .15s}
 .asset-toggle.off{opacity:.3}
+.asset-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{background:none;border:none;color:var(--muted);font-family:inherit;font-size:12px;font-weight:500;padding:5px 12px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--surface-2);color:var(--teal)}
+.af-count{margin-left:auto;font-size:12px;color:var(--muted)}
+.af-clear{background:none;border:none;color:var(--teal);font-family:inherit;font-size:12px;cursor:pointer;padding:0}
+.af-clear:hover{text-decoration:underline}
+.af-hint{flex-basis:100%;font-size:11.5px;color:var(--faint)}
 .hist-empty{text-align:center;padding:44px 20px;color:var(--muted);font-size:14px;line-height:1.7}
 .hist-meta{font-size:11.5px;color:var(--faint);margin-top:10px;text-align:right}
 .pie-tag-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
@@ -478,6 +488,20 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
       <div class="hist-chart-wrap"><canvas id="chart-total"></canvas></div>
     </div>
     <div id="hist-pane-assets" class="hist-pane hide">
+      <div id="asset-filters" class="asset-filters">
+        <div class="seg" id="af-mode">
+          <button type="button" data-mode="in" title="Mostra só os ativos que você clicar">Filter In</button>
+          <button type="button" data-mode="out" title="Mostra todos, menos os ativos que você clicar">Filter Out</button>
+        </div>
+        <div class="seg" id="af-trend">
+          <button type="button" data-trend="all">Todos</button>
+          <button type="button" data-trend="up">▲ Subiram</button>
+          <button type="button" data-trend="down">▼ Caíram</button>
+        </div>
+        <span class="af-count" id="af-count"></span>
+        <button type="button" class="af-clear" id="af-clear">Limpar filtros</button>
+        <div class="af-hint" id="af-hint"></div>
+      </div>
       <div id="asset-toggles" class="asset-toggles"></div>
       <div class="hist-chart-wrap"><canvas id="chart-assets"></canvas></div>
     </div>
@@ -1951,19 +1975,67 @@ function openHistModal(){
       data:{ labels, datasets },
       options:{ ...chartOpts(), plugins:{ ...chartOpts().plugins, legend:{display:false} } }
     });
-    // toggle de visibilidade dos ativos
+    // filtros: Filter In / Filter Out (clique nas pílulas) + tendência (último ponto vs. anterior)
+    const nH=hist.length, last=hist[nH-1], prev=nH>1?hist[nH-2]:null;
+    const valOf=(h,name)=>{ if(!h) return null; const a=h.assets.find(x=>x.name===name); return a?a.value:null; };
+    assetDeltas=allNames.map(name=>{ const v1=valOf(last,name), v0=valOf(prev,name); return (v1==null||v0==null)?null:{diff:v1-v0, pct:v0?(v1-v0)/v0*100:null}; });
+    assetNames=allNames;
+    assetTrendDates=prev?`${fmtDateFull(prev.date)} → ${fmtDateFull(last.date)}`:"";
     toggleWrap.querySelectorAll(".asset-toggle").forEach(btn=>{
+      const i=+btn.dataset.idx, d=assetDeltas[i];
+      btn.title = d==null ? "Sem valor em um dos dois últimos snapshots"
+        : `Último vs. anterior: ${fmtSignedBRL(d.diff)}`+(d.pct==null?"":` (${d.pct>0?"+":d.pct<0?"−":""}${Math.abs(d.pct).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%)`);
       btn.addEventListener("click",()=>{
-        const i=+btn.dataset.idx;
-        _chartAssets.data.datasets[i].hidden=!_chartAssets.data.datasets[i].hidden;
-        btn.classList.toggle("off");
-        _chartAssets.update();
+        const name=allNames[i], set=assetFilter.mode==="in"?assetFilter.in:assetFilter.out;
+        set.has(name)?set.delete(name):set.add(name);
+        applyAssetFilters();
       });
     });
+    applyAssetFilters();
   }
 
   $("hist-modal").classList.remove("hide");
 }
+
+/* Filtros da aba "Por Ativo". Duram enquanto a página estiver aberta.
+   Filter In: só os ativos clicados (nenhum clicado = todos).
+   Filter Out: todos, menos os clicados.
+   Subiram / Caíram: compara o último snapshot com o anterior; um ativo
+   que falta em um dos dois não entra em nenhum dos dois. */
+const assetFilter={ mode:"out", in:new Set(), out:new Set(), trend:"all" };
+let assetNames=[], assetDeltas=[], assetTrendDates="";
+function passesTrend(i){
+  const d=assetDeltas[i];
+  if(assetFilter.trend==="up") return !!d && d.diff>0.005;
+  if(assetFilter.trend==="down") return !!d && d.diff<-0.005;
+  return true;
+}
+function passesPick(name){
+  return assetFilter.mode==="in" ? (assetFilter.in.size===0||assetFilter.in.has(name)) : !assetFilter.out.has(name);
+}
+function applyAssetFilters(){
+  document.querySelectorAll("#af-mode button").forEach(b=>b.classList.toggle("on",b.dataset.mode===assetFilter.mode));
+  document.querySelectorAll("#af-trend button").forEach(b=>b.classList.toggle("on",b.dataset.trend===assetFilter.trend));
+  if(!_chartAssets) return;
+  let shown=0, listed=0;
+  assetNames.forEach((name,i)=>{
+    const tOk=passesTrend(i), pOk=passesPick(name);
+    _chartAssets.data.datasets[i].hidden=!(tOk&&pOk);
+    const btn=document.querySelector(`#asset-toggles .asset-toggle[data-idx="${i}"]`);
+    if(btn){ btn.style.display=tOk?"":"none"; btn.classList.toggle("off",!pOk); }
+    if(tOk) listed++; if(tOk&&pOk) shown++;
+  });
+  _chartAssets.update();
+  $("af-count").textContent=`${shown} de ${assetNames.length} ativos no gráfico`;
+  const hints=[];
+  if(assetFilter.mode==="in") hints.push(assetFilter.in.size ? "Filter In: clique num ativo para tirá-lo da seleção." : "Filter In: clique nos ativos que quer ver. Sem nenhum selecionado, todos aparecem.");
+  else hints.push("Filter Out: clique nos ativos que quer esconder.");
+  if(assetFilter.trend!=="all") hints.push(assetTrendDates ? `${assetFilter.trend==="up"?"Subiram":"Caíram"} (${assetTrendDates}): ${listed} ativo${listed!==1?"s":""}.` : "É preciso ao menos 2 snapshots para comparar.");
+  $("af-hint").textContent=hints.join(" ");
+}
+document.querySelectorAll("#af-mode button").forEach(b=>b.addEventListener("click",()=>{ assetFilter.mode=b.dataset.mode; applyAssetFilters(); }));
+document.querySelectorAll("#af-trend button").forEach(b=>b.addEventListener("click",()=>{ assetFilter.trend=b.dataset.trend; applyAssetFilters(); }));
+$("af-clear").onclick=()=>{ assetFilter.in.clear(); assetFilter.out.clear(); assetFilter.trend="all"; applyAssetFilters(); };
 
 function closeHistModal(){ $("hist-modal").classList.add("hide"); destroyCharts(); }
 $("hist-close").onclick=closeHistModal;

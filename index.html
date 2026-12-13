@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/chart.js@4.4.4/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://cdn.jsdelivr.net; img-src data:; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/chart.js@4.4.4/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://raw.githubusercontent.com https://olinda.bcb.gov.br https://cdn.jsdelivr.net; img-src data:; base-uri 'self'; form-action 'none'">
 <title>Carteira Balanceada</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -298,8 +298,15 @@ thead th[data-col].col-drag-over-right{box-shadow:inset -3px 0 0 var(--teal)}
 .fund-agg{color:var(--muted);font-style:italic;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 8px}
 tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bottom:1px solid var(--line-soft)}
 .fund-panel{display:flex;flex-direction:column;gap:6px}
-.fund-item{display:grid;grid-template-columns:1fr 1fr 1fr 130px auto auto;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;padding:6px 8px}
+.fund-item{display:grid;grid-template-columns:1fr 1fr 1fr 210px auto auto;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;padding:6px 8px}
 .fund-item.fund-open{border-color:var(--teal-dim)}
+.cur-wrap{display:flex;align-items:center;gap:4px}
+.cur-wrap .cellinput{flex:1;min-width:0}
+.cur-btn{flex:none;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);border-radius:6px;padding:2px 6px;font-size:11px;font-family:var(--mono);cursor:pointer}
+.cur-btn:hover{color:var(--ink);border-color:var(--teal)}
+.cur-btn.usd{color:var(--teal);border-color:var(--teal-dim)}
+.cur-brl{font-size:10.5px;color:var(--muted);font-family:var(--mono);text-align:right;margin-top:2px}
+.btn.fx{font-family:var(--mono)}
 .fund-item .cellinput{border:1px solid var(--line-soft)}
 .fund-open-toggle{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer;user-select:none}
 .fund-open-toggle input{accent-color:var(--teal);cursor:pointer}
@@ -357,6 +364,7 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
     <div class="brand"><div class="logo"></div><div><h1>Carteira Balanceada</h1><div class="sub">Rebalanceamento Inteligente de Fundos de Investimento</div></div></div>
     <div class="sync"><span id="syncdot" class="dot off"></span><span id="synctext">offline</span></div>
     <div class="top-actions">
+      <button id="btn-fx" class="btn ghost sm fx" type="button">US$ —</button>
       <button id="btn-save" class="btn primary sm">Salvar</button>
       <button id="btn-config" class="btn ghost sm">Repositório</button>
       <button id="btn-lock" class="btn ghost sm">Bloquear</button>
@@ -606,7 +614,7 @@ const fmtPct = (n,d=1)=> (isFinite(n)?n:0).toLocaleString("pt-BR",{minimumFracti
 function parseNum(s){
   if(typeof s==="number") return s;
   if(!s) return 0;
-  let t=(""+s).replace(/[R$\s%]/g,"").trim();
+  let t=(""+s).replace(/US\$|R\$|[$\s%]/g,"").trim();
   if(t===""||t==="-"||t==="−") return 0;
   t=t.replace("−","-");
   const hasDot=t.includes("."), hasComma=t.includes(",");
@@ -620,8 +628,11 @@ function fmtFieldOnLoad(field, val){
   const v=parseNum(val); if(!v) return "";
   if(field==="targetPct") return v.toLocaleString("pt-BR",{maximumFractionDigits:4})+"%";
   if(field==="current"||field==="minMove") return fmtBRL(v);
+  if(field==="usd") return fmtUSD(v);
   return ""+val;
 }
+const usdFmt = new Intl.NumberFormat("pt-BR",{style:"currency",currency:"USD"});
+const fmtUSD = n => usdFmt.format(isFinite(n)?n:0);
 function fmtCNPJ(s){
   const d=(s||"").replace(/\D/g,"").slice(0,14);
   if(!d) return "";
@@ -847,6 +858,82 @@ function assetById(id){ return state.assets.find(a=>a.id===id)||{}; }
    ============================================================ */
 function newFund(open){ return { id:uid(), name:"", account:"", cnpj:"", current:"", open:!!open }; }
 function syncAssetCurrent(a){ a.current=(a.funds||[]).reduce((s,f)=>s+parseNum(f.current),0); }
+
+/* ============================================================
+   DÓLAR (PTAX)  —  um fundo pode ser em US$. O valor digitado fica em
+   f.usd; f.current (o único que o motor lazy lê) é sempre em R$:
+   f.usd × PTAX de venda do Banco Central (último boletim de fechamento).
+   A cotação usada fica em state.fx e é salva com a carteira, então sem
+   rede o app usa a última conhecida.
+   ============================================================ */
+function isUSD(f){ return !!f && f.currency==="USD"; }
+function hasUSD(){ return state.assets.some(a=>(a.funds||[]).some(isUSD)); }
+function fxRate(){ return state.fx && state.fx.rate>0 ? state.fx.rate : 0; }
+function fundToBRL(f){ const r=fxRate(); if(isUSD(f)&&r) f.current=fmtBRL(parseNum(f.usd)*r); }
+function fundFromBRL(f){ const r=fxRate(); if(isUSD(f)&&r) f.usd=fmtUSD(parseNum(f.current)/r); }
+function revalueUSD(){ state.assets.forEach(a=>{ (a.funds||[]).forEach(fundToBRL); syncAssetCurrent(a); }); }
+async function fetchPtax(){
+  const d2=d=>`${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}-${d.getFullYear()}`;
+  const end=new Date(), start=new Date(Date.now()-10*864e5); /* 10 dias cobrem fins de semana e feriados */
+  const url="https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarPeriodo(dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+    +`?@dataInicial='${d2(start)}'&@dataFinalCotacao='${d2(end)}'&$format=json&$orderby=dataHoraCotacao%20desc&$top=1`;
+  const r=await fetch(url,{cache:"no-store"});
+  if(!r.ok) throw new Error("PTAX "+r.status);
+  const j=await r.json(); const v=j&&Array.isArray(j.value)?j.value[0]:null;
+  if(!v||!(v.cotacaoVenda>0)) throw new Error("PTAX sem cotação nos últimos 10 dias");
+  return { rate:v.cotacaoVenda, at:String(v.dataHoraCotacao||""), fetchedAt:new Date().toISOString() };
+}
+function fxDateLabel(at){ const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(at||""); return m?`${m[3]}/${m[2]}/${m[1]}`:"?"; }
+function renderFxBtn(){
+  const b=$("btn-fx"); if(!b) return;
+  const r=fxRate();
+  b.textContent = r ? "US$ 1 = "+fmtBRL4(r) : "US$ —";
+  b.title = r
+    ? `PTAX de venda do Banco Central, boletim de ${fxDateLabel(state.fx.at)}. Clique para atualizar.`
+    : "Cotação PTAX ainda não obtida. Clique para buscar.";
+}
+function fmtBRL4(n){ return "R$ "+n.toLocaleString("pt-BR",{minimumFractionDigits:4,maximumFractionDigits:4}); }
+let _fxBusy=false;
+async function updateFx(silent){
+  if(_fxBusy) return; _fxBusy=true;
+  const b=$("btn-fx"); if(b) b.disabled=true;
+  try{
+    const fx=await fetchPtax();
+    const changed=!state.fx || state.fx.rate!==fx.rate;
+    state.fx=fx; renderFxBtn();
+    if(hasUSD() && changed){ revalueUSD(); markDirty(true); fullRender(); }
+    if(!silent) toast(`PTAX ${fxDateLabel(fx.at)}: US$ 1 = ${fmtBRL4(fx.rate)}`);
+  }catch(e){
+    console.warn("PTAX indisponível:", e.message);
+    renderFxBtn();
+    if(!silent || hasUSD()) toast("Não foi possível buscar a PTAX"+(fxRate()?" — usando a última cotação salva":""),"err");
+  }finally{ _fxBusy=false; if(b) b.disabled=false; }
+}
+function setFundCurrency(a, f, cur){
+  if(cur==="USD"){
+    if(!fxRate()){ toast("Sem cotação PTAX ainda. Clique em ‘US$’ no topo para buscar.","err"); updateFx(true); return; }
+    f.currency="USD"; f.usd=fmtUSD(parseNum(f.current)/fxRate());
+  }else{
+    f.currency="BRL"; delete f.usd;
+  }
+  syncAssetCurrent(a); markDirty(true); fullRender();
+}
+/* campo "Atual": botão de moeda + valor; em US$ mostra o equivalente em R$ embaixo */
+function curControl(a, f){
+  const box=el("div");
+  const wrap=el("div","cur-wrap");
+  const usd=isUSD(f);
+  const btn=el("button","cur-btn"+(usd?" usd":""), usd?"US$":"R$"); btn.type="button";
+  btn.title = usd ? "Fundo em dólar (convertido pela PTAX). Clique para passar a real." : "Fundo em real. Clique para informar o valor em dólar.";
+  btn.addEventListener("click",()=>setFundCurrency(a, f, usd?"BRL":"USD"));
+  const inp=el("input","cellinput num");
+  inp.inputMode="decimal"; inp.dataset.id=f.id; inp.dataset.kind="fund";
+  if(usd){ inp.dataset.field="usd"; inp.placeholder="US$ 0,00"; inp.value=fmtFieldOnLoad("usd",f.usd); }
+  else   { inp.dataset.field="current"; inp.placeholder="R$ 0,00"; inp.value=fmtFieldOnLoad("current",f.current); }
+  wrap.appendChild(btn); wrap.appendChild(inp); box.appendChild(wrap);
+  if(usd){ const brl=el("div","cur-brl"); brl.id="c-brl-"+f.id; brl.textContent="≈ "+fmtBRL(parseNum(f.current)); brl.title="Valor em reais usado no rebalanceamento (PTAX de venda)"; box.appendChild(brl); }
+  return box;
+}
 function ensureSingleOpen(a){
   let seen=false;
   (a.funds||[]).forEach(f=>{ if(f.open){ if(seen) f.open=false; else seen=true; } });
@@ -1129,7 +1216,7 @@ function renderTable(){
     _t=tagCell(a); _t.dataset.col="tags"; tr.appendChild(_t);
     _t=tdInput(a.id,"targetPct","0%",fmtFieldOnLoad("targetPct",a.targetPct),"num",null,"r"); _t.dataset.col="targetPct"; tr.appendChild(_t);
     if(single){
-      _t=tdInput(single.id,"current","R$ 0,00",fmtFieldOnLoad("current",single.current),"num",null,"r","fund"); _t.dataset.col="current"; tr.appendChild(_t);
+      _t=el("td","r"); _t.appendChild(curControl(a, single)); _t.dataset.col="current"; tr.appendChild(_t);
     } else {
       _t=el("td","r"); const curDiv=el("div","computed dim"); curDiv.id="c-cur-"+a.id; curDiv.textContent=fmtBRL(a.current); curDiv.style.cursor="pointer"; curDiv.title="Soma dos fundos — expandir para editar"; curDiv.addEventListener("click",()=>{ expandedIds.add(a.id); fullRender(); }); _t.appendChild(curDiv); _t.dataset.col="current"; tr.appendChild(_t);
     }
@@ -1155,7 +1242,7 @@ function renderFundPanelRow(a){
     const nameInp=el("input","cellinput"); nameInp.placeholder="Nome do fundo"; nameInp.value=f.name||""; nameInp.dataset.id=f.id; nameInp.dataset.field="name"; nameInp.dataset.kind="fund";
     const acctInp=el("input","cellinput"); acctInp.placeholder="banco · liquidez"; acctInp.value=f.account||""; acctInp.dataset.id=f.id; acctInp.dataset.field="account"; acctInp.dataset.kind="fund";
     const cnpjInp=el("input","cellinput"); cnpjInp.placeholder="00.000.000/0000-00"; cnpjInp.value=fmtCNPJ(f.cnpj); cnpjInp.dataset.id=f.id; cnpjInp.dataset.field="cnpj"; cnpjInp.dataset.kind="fund";
-    const curInp=el("input","cellinput num"); curInp.placeholder="R$ 0,00"; curInp.value=fmtFieldOnLoad("current",f.current); curInp.dataset.id=f.id; curInp.dataset.field="current"; curInp.dataset.kind="fund"; curInp.inputMode="decimal";
+    const curInp=curControl(a, f);
     const openLbl=el("label","fund-open-toggle");
     const openCb=el("input"); openCb.type="checkbox"; openCb.checked=!!f.open;
     openCb.addEventListener("change",()=>setFundOpen(a.id, f.id, openCb.checked));
@@ -1415,10 +1502,11 @@ $("tbody").addEventListener("input", e=>{
   const ctx=targetFor(t); if(!ctx) return;
   const obj=ctx.fund||ctx.asset;
   obj[t.dataset.field]=t.value;
+  if(t.dataset.field==="usd"&&ctx.fund){ fundToBRL(ctx.fund); const b=$("c-brl-"+ctx.fund.id); if(b) b.textContent="≈ "+fmtBRL(parseNum(ctx.fund.current)); }
   if(ctx.fund) syncAssetCurrent(ctx.asset);
   markDirty(true); recalc();
 });
-const NUM_FIELDS=new Set(["targetPct","current","minMove"]);
+const NUM_FIELDS=new Set(["targetPct","current","minMove","usd"]);
 $("tbody").addEventListener("focusin", e=>{
   const t=e.target; if(!t.dataset||!t.dataset.field) return;
   const field=t.dataset.field;
@@ -1440,8 +1528,9 @@ $("tbody").addEventListener("focusout", e=>{
   const v=parseNum(t.value);
   const fmt = v ? (field==="targetPct"
     ? v.toLocaleString("pt-BR",{maximumFractionDigits:4})+"%"
-    : fmtBRL(v)) : "";
+    : field==="usd" ? fmtUSD(v) : fmtBRL(v)) : "";
   t.value=fmt; obj[field]=fmt;
+  if(field==="usd"&&ctx.fund) fundToBRL(ctx.fund);
   if(ctx.fund) syncAssetCurrent(ctx.asset);
   recalc();
 });
@@ -1579,7 +1668,7 @@ function applyRebalance(){
   state.assets.forEach(a=>{
     const r=R.result[a.id];
     if(!r||Math.abs(r.amount)<0.005) return;
-    fundAllocationsFor(a, r.amount).forEach(({fund,amount})=>{ fund.current=fmtBRL(parseNum(fund.current)+amount); });
+    fundAllocationsFor(a, r.amount).forEach(({fund,amount})=>{ fund.current=fmtBRL(parseNum(fund.current)+amount); fundFromBRL(fund); });
     syncAssetCurrent(a);
   });
   state.cashFlow=0;
@@ -1928,6 +2017,7 @@ function gatePane(id){ ["gate-connecting","gate-unlock","gate-setup"].forEach(p=
 function enterApp(){ $("gate").classList.add("hide"); $("app").classList.remove("hide");
   $("flow").value = state.cashFlow ? fmtBRL(state.cashFlow) : "";
   fullRender(); session.unlocked=true; markDirty(false);
+  renderFxBtn(); updateFx(true);
   applyColWidths(); // recalcula agora que o container está visível com a largura real
 }
 
@@ -1972,6 +2062,8 @@ async function unlock(){
     if(Array.isArray(raw.assets)) state.assets=raw.assets;
     if(typeof raw.cashFlow==="number"&&isFinite(raw.cashFlow)) state.cashFlow=raw.cashFlow;
     if(Array.isArray(raw.history)) state.history=raw.history;
+    if(raw.fx && typeof raw.fx.rate==="number" && isFinite(raw.fx.rate) && raw.fx.rate>0)
+      state.fx={ rate:raw.fx.rate, at:String(raw.fx.at||""), fetchedAt:String(raw.fx.fetchedAt||"") };
     /* Sanitiza cada ativo (caixinha): valida campos críticos e migra o formato
        antigo (sem sub-fundos) para o modelo caixinha+fundos automaticamente */
     state.assets=state.assets.filter(a=>a&&typeof a==="object"&&!Array.isArray(a)).map(a=>{
@@ -1991,6 +2083,8 @@ async function unlock(){
           cnpj:    typeof f.cnpj==="string" ? f.cnpj : "",
           current: (typeof f.current==="number"||typeof f.current==="string") ? f.current : "",
           open:    f.open===true,
+          currency: f.currency==="USD" ? "USD" : "BRL",
+          ...(f.currency==="USD" ? { usd: (typeof f.usd==="number"||typeof f.usd==="string") ? f.usd : "" } : {}),
         }));
       if(!clean.funds.length){
         /* ativo no formato antigo (ou caixinha vazia): embrulha os campos
@@ -2041,6 +2135,7 @@ async function createVault(){
 }
 
 /* CONFIG modal */
+$("btn-fx").onclick=()=>updateFx(false);
 $("btn-config").onclick=()=>{ const c=session.cfg; $("cfg-owner").value=c.owner; $("cfg-repo").value=c.repo; $("cfg-branch").value=c.branch; $("cfg-path").value=c.path; $("cfg-modal").classList.remove("hide"); };
 $("cfg-cancel").onclick=()=>$("cfg-modal").classList.add("hide");
 $("cfg-save").onclick=()=>{ session.cfg={owner:$("cfg-owner").value.trim(),repo:$("cfg-repo").value.trim(),branch:$("cfg-branch").value.trim()||"main",path:$("cfg-path").value.trim()||DEFAULT_CFG.path}; saveCfg(session.cfg); $("cfg-modal").classList.add("hide"); location.reload(); };

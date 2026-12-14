@@ -1761,21 +1761,26 @@ const SNAP_KIND_LABEL={ rendimento:"Rendimento/Prejuízo do fundo", aporte:"Apor
 let _chartTotal=null, _chartAssets=null, _chartPie=null;
 let pieSelectedTags=new Set();
 
+/* Um snapshot por dia e por registro: dois aportes no mesmo dia (horário local)
+   viram um só, o mais recente. Rendimento e manual também agrupam cada um no seu. */
+function snapDay(iso){ const d=new Date(iso); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function snapGroup(h){ return snapDay(h.date)+"|"+(h.kind||""); }
+function compactHistory(hist){
+  const last=new Map();
+  hist.forEach((h,i)=>{ if(h && typeof h.date==="string") last.set(snapGroup(h),i); });
+  return hist.filter((h,i)=>h && typeof h.date==="string" && last.get(snapGroup(h))===i);
+}
+
 function recordSnapshot(type, kind){
   if(!state.history) state.history=[];
-  const today=new Date().toISOString().slice(0,10); // "YYYY-MM-DD"
   const total=state.assets.reduce((s,a)=>s+parseNum(a.current),0);
   const snap={ date: new Date().toISOString(), type, total,
     assets: state.assets.map(a=>({ name: a.name||"(sem nome)", value: parseNum(a.current) })) };
-  if(kind){
-    // Snapshot tipado (aporte/rendimento) sempre gera um novo checkpoint
-    snap.kind=kind;
-    state.history.push(snap);
-  } else {
-    // Sem tipo: mantém um único checkpoint não tipado por dia
-    const idx=state.history.findIndex(h=>!h.kind && h.date.slice(0,10)===today);
-    if(idx>=0) state.history[idx]=snap; else state.history.push(snap);
-  }
+  if(kind) snap.kind=kind;
+  // Mesmo dia e mesmo registro: substitui o anterior e vai para o fim (é o mais recente)
+  const g=snapGroup(snap);
+  state.history=state.history.filter(h=>snapGroup(h)!==g);
+  state.history.push(snap);
   markDirty(true);
 }
 
@@ -2152,7 +2157,7 @@ async function unlock(){
     /* Valida estrutura do estado antes de usar — defesa contra state injection */
     if(Array.isArray(raw.assets)) state.assets=raw.assets;
     if(typeof raw.cashFlow==="number"&&isFinite(raw.cashFlow)) state.cashFlow=raw.cashFlow;
-    if(Array.isArray(raw.history)) state.history=raw.history;
+    if(Array.isArray(raw.history)) state.history=compactHistory(raw.history);
     if(raw.fx && typeof raw.fx.rate==="number" && isFinite(raw.fx.rate) && raw.fx.rate>0)
       state.fx={ rate:raw.fx.rate, at:String(raw.fx.at||""), fetchedAt:String(raw.fx.fetchedAt||"") };
     /* Sanitiza cada ativo (caixinha): valida campos críticos e migra o formato

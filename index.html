@@ -536,7 +536,7 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
     <div id="hist-pane-ar" class="hist-pane hide">
       <div class="ar-grid">
         <section class="ar-card ar-area"><h4>Aplicado e rendimento <span class="ar-kpi" id="ar-area-kpi"></span></h4><div class="ar-box"><canvas id="chart-ar-area"></canvas></div>
-          <div class="hist-legend"><span><i style="background:#c97b22"></i>Aplicado</span><span><i style="background:#14a392"></i>Rendimento</span></div></section>
+          <div class="hist-legend"><span><i style="background:#c97b22"></i>Aplicado</span><span><i style="background:#14a392"></i>Rendimento</span></div><p class="ar-note" id="ar-area-note"></p></section>
         <section class="ar-card ar-rosca"><h4>De onde vem o dinheiro hoje</h4><div class="ar-split"><div class="ar-box"><canvas id="chart-ar-rosca"></canvas><div class="ar-pct" id="ar-pct"></div></div><div class="ar-num" id="ar-num"></div></div></section>
         <section class="ar-card ar-result"><h4>Quem rendeu e quem perdeu <span class="ar-kpi mut">% sobre o aplicado em cada ativo</span></h4><div class="ar-box"><canvas id="chart-ar-result"></canvas></div><p class="ar-note" id="ar-result-note"></p></section>
         <section class="ar-card ar-cdi"><h4>Rendimento contra o CDI <span class="ar-kpi" id="ar-cdi-kpi"></span></h4><div class="ar-box"><canvas id="chart-ar-cdi"></canvas></div>
@@ -1003,6 +1003,12 @@ function curControl(a, f){
   if(usd){ const brl=el("div","cur-brl"); brl.id="c-brl-"+f.id; brl.textContent="≈ "+fmtBRL(parseNum(f.current)); brl.title="Valor em reais usado no rebalanceamento (PTAX de venda)"; box.appendChild(brl); }
   return box;
 }
+/* ao excluir um ativo, o resultado final só vai para "Ativos encerrados" se você confirmar */
+function askClosed(a){
+  const fs=(a.funds||[]).filter(hasCost); if(!fs.length) return;
+  const g=Math.round(fs.reduce((s,f)=>s+parseNum(f.current)-f.cost,0)*100)/100; if(!g) return;
+  if(confirm(`Guardar o resultado final de ${(a.name||"este ativo").trim()} em Ativos encerrados?\n\nResultado: ${fmtSignedBRL(g)} (valor atual menos aplicado).\n\nOK guarda. Cancelar exclui sem guardar.`)){ if(!Array.isArray(state.realized)) state.realized=[]; state.realized.push({ name:(a.name||"(sem nome)").trim(), gain:g }); }
+}
 /* valor aplicado (custo) do fundo: número, ou ausente quando não informado */
 function hasCost(f){ return typeof f.cost==="number"&&isFinite(f.cost); }
 function setCost(f, txt){ if(String(txt).trim()==="") delete f.cost; else f.cost=parseNum(txt); }
@@ -1042,6 +1048,7 @@ function removeFund(assetId, fundId){
   if(!a.funds||a.funds.length<=1){
     /* último fundo da caixinha: remover o fundo esvaziaria a caixinha,
        então remove a caixinha inteira (mesma ação do menu de contexto) */
+    askClosed(a);
     state.assets=state.assets.filter(x=>x.id!==assetId);
     markDirty(true); fullRender();
     return;
@@ -1662,6 +1669,7 @@ $("ctx-del").addEventListener("click",()=>{
   if(!ctxTargetId) return;
   const id=ctxTargetId;
   closeCtxMenu();
+  { const a=assetById(id); if(a&&a.id) askClosed(a); }
   state.assets=state.assets.filter(a=>a.id!==id);
   markDirty(true);
   fullRender();
@@ -2067,6 +2075,9 @@ function renderAR(){
       plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(ser[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=ser[c.dataIndex]; return [`Aplicado: ${fmtBRL(p.inv)}`,`Rendimento: ${fmtSignedBRL(p.gain)}`+(p.inv>0?` (${sp(roi(p.gain,p.inv))} sobre o aplicado)`:""),`Carteira: ${fmtBRL(p.total)}`]; } } } } }, plugins:[pctOnLine] });
   { const v=roi(last.gain,last.inv); kpi("ar-area-kpi",v==null?"":`${sp(v)} sobre o aplicado`,last.gain<0); }
 
+  // nada é presumido: aporte ou resgate gravado sem valor é avisado, porque entraria como rendimento
+  const semValor=(state.history||[]).filter(h=>h.kind && h.kind!=="rendimento" && !snapFlow(h));
+  $("ar-area-note").textContent=semValor.length?`Atenção: ${semValor.length} snapshot${semValor.length>1?"s":""} de aporte ou resgate sem valor (${semValor.map(h=>fmtDateLabel(h.date)).join(", ")}). O rendimento pode estar errado.`:last.live?`Inclui a lista principal de agora${state.pending?` e ${fmtBRL(Math.abs(state.pending))} de ${state.pending>0?"aporte":"resgate"} ainda sem snapshot`:""}.`:"";
   const pct=last.total?last.gain/last.total*100:0;
   mk("chart-ar-rosca",{ type:"doughnut", data:{ labels:["Aplicado","Rendimento"], datasets:[{ data:[Math.min(last.inv,last.total),Math.max(last.gain,0)], backgroundColor:["#c97b22","#14a392"], borderColor:"#1b242d", borderWidth:2 }] },
     options:{ responsive:true, maintainAspectRatio:false, cutout:"68%", animation:{duration:300}, plugins:{ legend:{display:false}, tooltip:{ enabled:false } } } });

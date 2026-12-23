@@ -688,10 +688,10 @@ function loadVisibleCols(){
   return new Set(COLS.map(c=>c.id));
 }
 let visibleCols=loadVisibleCols();
-function saveVisibleCols(){ try{ localStorage.setItem("calclazy.cols",JSON.stringify([...visibleCols])); }catch(e){} }
 function applyColVisibility(){
   COLS.forEach(c=>{
     const hidden=!visibleCols.has(c.id);
+    const cb=document.querySelector(`#colpicker input[data-pick="${c.id}"]`); if(cb) cb.checked=!hidden;
     document.querySelectorAll(`[data-col="${c.id}"]`).forEach(e=>e.classList.toggle("col-hidden",hidden));
   });
   applyColWidths();
@@ -1122,7 +1122,6 @@ function loadColOrder(){
   return [...COL_ORDER_DEFAULT];
 }
 let colOrder=loadColOrder();
-function saveColOrder(){ try{ localStorage.setItem("calclazy.colorder",JSON.stringify(colOrder)); }catch(e){} }
 function applyColOrder(){
   const reorderRow=(row,lastEl)=>{ colOrder.forEach(colId=>{ const cell=row.querySelector(`[data-col="${colId}"]`); if(cell) row.insertBefore(cell,lastEl); }); };
   const theadRow=document.querySelector("thead tr"); if(theadRow) reorderRow(theadRow,theadRow.lastElementChild);
@@ -1139,7 +1138,6 @@ function loadColWidths(){
   return {...COL_WIDTHS_DEFAULT};
 }
 let colWidths=loadColWidths();
-function saveColWidths(){ try{ localStorage.setItem("calclazy.colw",JSON.stringify(colWidths)); }catch(e){} }
 let colResizing=false;
 // soma das larguras "base" (colWidths) das colunas visíveis + fator de escala
 // necessário para preencher a largura disponível do .tablewrap (>=1x, nunca encolhe)
@@ -1189,7 +1187,7 @@ function initColResize(){
         const baseW=Math.max(50,Math.round(renderedW/s0));
         th.style.width=renderedW+"px"; colWidths[id]=baseW; applyColWidths();
       };
-      const onUp=()=>{ colResizing=false; h.classList.remove("active"); saveColWidths(); document.removeEventListener("mousemove",onMove); document.removeEventListener("mouseup",onUp); };
+      const onUp=()=>{ colResizing=false; h.classList.remove("active"); checkLayout(); document.removeEventListener("mousemove",onMove); document.removeEventListener("mouseup",onUp); };
       document.addEventListener("mousemove",onMove);
       document.addEventListener("mouseup",onUp);
     });
@@ -1234,7 +1232,6 @@ function initColDragHeaders(){
       colOrder.splice(si,1);
       const newDi=colOrder.indexOf(colId);
       colOrder.splice(before?newDi:newDi+1,0,colDragSrc);
-      saveColOrder();
       applyColOrder();
     });
   });
@@ -1255,7 +1252,7 @@ function fullRender(){
   applyColVisibility();
   applyColOrder();
   recalc();
-  markDirty(dirty);
+  if(dirty) markDirty(true); else checkLayout();
 }
 
 function renderTags(){
@@ -1497,8 +1494,11 @@ function recalc(){
    GOAL / META CARD
    ============================================================ */
 const GOAL_KEY="calclazy.goal";
-let goalData=(()=>{ try{ return JSON.parse(localStorage.getItem(GOAL_KEY))||{}; }catch{ return {}; } })();
-function saveGoal(){ localStorage.setItem(GOAL_KEY,JSON.stringify(goalData)); }
+function legacyGoal(){ try{ const g=JSON.parse(localStorage.getItem(GOAL_KEY)); return g&&typeof g==="object"?g:{}; }catch{ return {}; } }
+let goalData=legacyGoal();
+/* meta e prazo ficam no arquivo cifrado; o valor antigo do navegador só vale até o primeiro Salvar */
+function saveGoal(){ const g=state.goal||{}; if((g.val||"")===(goalData.val||"")&&(g.date||"")===(goalData.date||"")) return; state.goal={ val:goalData.val||"", date:goalData.date||"" }; markDirty(true); }
+function renderGoal(){ const v=parseNum(goalData.val||""); $("goal-val").value=v?fmtBRL(v):""; $("goal-deadline").textContent=goalData.date?"Prazo: "+goalData.date:""; }
 
 function monthsUntil(mmAnno){
   const parts=(mmAnno||"").split("/");
@@ -1529,13 +1529,6 @@ function updateGoalGrowth(totalCurrent){
   gv.innerHTML=`Sua carteira deverá crescer no mínimo <strong>${fmtBRL(monthly)}/mês</strong> para atingir a meta em ${months} ${months===1?"mês":"meses"}.`;
   gv.className="goal-growth";
 }
-
-(function initGoalCard(){
-  const v=parseNum(goalData.val||"");
-  if(v) $("goal-val").value=fmtBRL(v);
-  const d=goalData.date||"";
-  if(d) $("goal-deadline").textContent="Prazo: "+d;
-})();
 
 let goalPopOpen=false;
 function openGoalPop(){
@@ -1601,7 +1594,7 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&goalPopOpen) close
 /* ============================================================
    STATE EVENTS
    ============================================================ */
-function markDirty(d){ dirty=d; setSync(d?"dirty":"ok", d?"alterações não salvas":"sincronizado"); }
+function markDirty(d){ dirty=d; if(!d) _savedLayout=JSON.stringify(currentLayout()); setSync(d?"dirty":"ok", d?"alterações não salvas":"sincronizado"); }
 function setSync(cls,txt){ $("syncdot").className="dot "+cls; $("synctext").textContent=txt; }
 
 /* resolve o objeto de dados por trás de um input: caixinha (asset) ou fundo dela */
@@ -1702,7 +1695,38 @@ $("ctx-del").addEventListener("click",()=>{
 /* ============================================================
    PERSISTENCE FLOW
    ============================================================ */
+/* LAYOUT: vai dentro do arquivo cifrado e só é gravado ao clicar em Salvar.
+   Vale para todos os aparelhos. Colunas criadas no futuro aparecem sozinhas (guarda as escondidas). */
+let _savedLayout="";
+function currentLayout(){
+  const ids=new Set(state.assets.map(a=>a.id));
+  return { v:1, hidden:COLS.map(c=>c.id).filter(id=>!visibleCols.has(id)), order:[...colOrder], widths:Object.fromEntries(Object.keys(COL_WIDTHS_DEFAULT).map(k=>[k,colWidths[k]])),
+    tags:[...activeFilters].sort(), tagsOpen:$("tags-section").open, open:[...expandedIds].filter(id=>ids.has(id)).sort(),
+    tab:_histTab, pie:[...pieSelectedTags], af:{ mode:assetFilter.mode, trend:assetFilter.trend, in:[...assetFilter.in].sort(), out:[...assetFilter.out].sort() } };
+}
+function applyLayout(L){
+  if(!L||typeof L!=="object") return false;
+  const strs=x=>Array.isArray(x)?x.filter(v=>typeof v==="string"&&v.length<200):[], ids=new Set(state.assets.map(a=>a.id)), tags=allTags();
+  const hid=new Set(strs(L.hidden)); visibleCols=new Set(COLS.map(c=>c.id).filter(id=>!hid.has(id)));
+  const ord=[...new Set(strs(L.order))].filter(c=>COL_ORDER_DEFAULT.includes(c)); colOrder=[...ord,...COL_ORDER_DEFAULT.filter(c=>!ord.includes(c))];
+  colWidths={...COL_WIDTHS_DEFAULT}; if(L.widths&&typeof L.widths==="object") Object.keys(COL_WIDTHS_DEFAULT).forEach(k=>{ const w=L.widths[k]; if(typeof w==="number"&&w>=50&&w<=1500) colWidths[k]=w; });
+  activeFilters=new Set(strs(L.tags).filter(t=>tags.includes(t))); $("tags-section").open=L.tagsOpen===true;
+  expandedIds=new Set(strs(L.open).filter(i=>ids.has(i)));
+  _histTab=["total","assets","tags","ar"].includes(L.tab)?L.tab:"total"; pieSelectedTags=new Set(strs(L.pie));
+  const f=L.af||{}; assetFilter.mode=f.mode==="in"?"in":"out"; assetFilter.trend=["up","down"].includes(f.trend)?f.trend:"all"; assetFilter.in=new Set(strs(f.in)); assetFilter.out=new Set(strs(f.out));
+  return true;
+}
+/* avisa no topo quando só o layout mudou, sem pedir confirmação ao sair */
+function checkLayout(){
+  if(!session.unlocked||dirty||$("syncdot").classList.contains("busy")) return;
+  const ch=JSON.stringify(currentLayout())!==_savedLayout; setSync(ch?"dirty":"ok", ch?"layout não salvo":"sincronizado");
+}
+["click","change","drop"].forEach(ev=>document.addEventListener(ev,()=>setTimeout(checkLayout,0)));
+/* depois que está no GitHub, a cópia antiga do navegador não é mais usada */
+function dropLegacyLayout(){ try{ [GOAL_KEY,"calclazy.cols","calclazy.cols.cost","calclazy.colorder","calclazy.colw"].forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+
 function packFile(){
+  state.layout=currentLayout(); if(goalData.val||goalData.date||state.goal) state.goal={ val:goalData.val||"", date:goalData.date||"" };
   const pad=crypto.getRandomValues(new Uint8Array(32+(crypto.getRandomValues(new Uint8Array(1))[0]%64)));
   return { app:"CalcLazy", v:1, savedAt:new Date().toISOString(), _pad:b64FromBytes(pad), state };
 }
@@ -1729,7 +1753,7 @@ async function doSave(){
     setSync("busy","salvando…");
     const file=await encryptObj(session.key, session.salt, packFile(), session.iter||PBKDF2_ITER);
     const sha=await ghPut(session.cfg, session.token, file, session.sha);
-    session.sha=sha; session.fileExists=true; markDirty(false);
+    session.sha=sha; session.fileExists=true; markDirty(false); dropLegacyLayout();
     toast("Salvo no GitHub");
   }catch(err){
     const is401=err.message&&err.message.includes("401");
@@ -1762,7 +1786,7 @@ async function doSave(){
         setSync("busy","salvando…");
         const file2=await encryptObj(session.key, session.salt, packFile(), session.iter||PBKDF2_ITER);
         const sha2=await ghPut(session.cfg, newTok, file2, session.sha);
-        session.sha=sha2; session.fileExists=true; markDirty(false);
+        session.sha=sha2; session.fileExists=true; markDirty(false); dropLegacyLayout();
         toast("Salvo no GitHub");
       }catch(err2){ console.error(err2); setSync("dirty","falha ao salvar"); toast(err2.message||"Erro ao salvar","err"); }
     }else{ console.error(err); setSync("dirty","falha ao salvar"); toast(/PUT (409|422)/.test(err.message||"")?"Outra aba ou aparelho salvou depois que você abriu. Recarregue a página antes de salvar.":(err.message||"Erro ao salvar"),"err"); }
@@ -1895,14 +1919,14 @@ function fmtDateFull(iso){ const d=new Date(iso); return d.toLocaleString("pt-BR
 
 function initPieTagChips(){
   const wrap=$("pie-tag-chips"); wrap.innerHTML="";
-  pieSelectedTags=new Set();
   const tags=allTags();
+  pieSelectedTags=new Set([...pieSelectedTags].filter(t=>tags.includes(t))); // volta com as tags que estavam escolhidas
   if(!tags.length){
     wrap.innerHTML='<span style="color:var(--muted);font-size:13px">Nenhuma tag cadastrada nos ativos.</span>';
     renderPieChart(); return;
   }
   tags.forEach(tag=>{
-    const btn=document.createElement("button"); btn.className="pie-chip"; btn.textContent=tag;
+    const btn=document.createElement("button"); btn.className="pie-chip"+(pieSelectedTags.has(tag)?" on":""); btn.textContent=tag;
     btn.onclick=()=>{
       if(pieSelectedTags.has(tag)){ pieSelectedTags.delete(tag); btn.classList.remove("on"); }
       else { pieSelectedTags.add(tag); btn.classList.add("on"); }
@@ -2294,10 +2318,12 @@ function openHistModal(){
         applyAssetFilters();
       });
     });
+    [...assetFilter.in].forEach(n=>{ if(!allNames.includes(n)) assetFilter.in.delete(n); });
     applyAssetFilters();
   }
 
   $("hist-modal").classList.remove("hide");
+  document.querySelector(`.hist-tab[data-tab="${_histTab}"]`).click(); // abre na última aba usada
 }
 
 /* Filtros da aba "Por Ativo". Duram enquanto a página estiver aberta.
@@ -2305,6 +2331,7 @@ function openHistModal(){
    Filter Out: todos, menos os clicados.
    Subiram / Caíram: compara o último snapshot com o anterior; um ativo
    que falta em um dos dois não entra em nenhum dos dois. */
+let _histTab="total";
 const assetFilter={ mode:"out", in:new Set(), out:new Set(), trend:"all" };
 let assetNames=[], assetDeltas=[], assetTrendDates="";
 function passesTrend(i){
@@ -2351,7 +2378,7 @@ document.querySelectorAll(".hist-tab").forEach(tab=>{
   tab.addEventListener("click",()=>{
     document.querySelectorAll(".hist-tab").forEach(t=>t.classList.remove("active"));
     tab.classList.add("active");
-    const t=tab.dataset.tab;
+    const t=tab.dataset.tab; _histTab=t;
     $("hist-pane-total").classList.toggle("hide",t!=="total");
     $("hist-pane-assets").classList.toggle("hide",t!=="assets");
     $("hist-pane-tags").classList.toggle("hide",t!=="tags");
@@ -2397,7 +2424,7 @@ $("btn-undo").onclick=undoRebalance;
 $("btn-lock").onclick=()=>{ if(dirty && !confirm("Há alterações não salvas. Bloquear mesmo assim?")) return; session.key=null; session.token=null; session.unlocked=false; clearSession(); showGate(); init(); };
 /* bloquear apaga da página a senha digitada e a carteira aberta */
 function clearSession(){
-  destroyCharts(); state={ assets:[], cashFlow:0, history:[] }; lastApplySnapshot=null; expandedIds.clear(); activeFilters.clear(); _cdiIdx=null;
+  destroyCharts(); state={ assets:[], cashFlow:0, history:[] }; lastApplySnapshot=null; expandedIds.clear(); activeFilters.clear(); goalData={}; renderGoal(); _cdiIdx=null;
   $("u-pass").value=""; $("flow").value=""; $("order-list").innerHTML=""; $("asset-toggles").innerHTML=""; $("ar-num").innerHTML="";
   fullRender(); markDirty(false);
 }
@@ -2408,7 +2435,7 @@ function showGate(){ $("app").classList.add("hide"); $("gate").classList.remove(
 function gatePane(id){ ["gate-connecting","gate-unlock","gate-setup"].forEach(p=>$(p).classList.toggle("hide",p!==id)); }
 function enterApp(){ $("u-pass").value=""; $("gate").classList.add("hide"); $("app").classList.remove("hide");
   $("flow").value = state.cashFlow ? fmtBRL(state.cashFlow) : "";
-  fullRender(); session.unlocked=true; markDirty(false);
+  renderGoal(); fullRender(); session.unlocked=true; markDirty(false);
   renderFxBtn(); updateFx(true); updateCdi();
   applyColWidths(); // recalcula agora que o container está visível com a largura real
 }
@@ -2498,8 +2525,13 @@ async function unlock(){
       syncAssetCurrent(clean);
       return clean;
     });
+    if(raw.layout&&typeof raw.layout==="object") state.layout=raw.layout;
+    if(raw.goal&&typeof raw.goal==="object") state.goal={ val:String(raw.goal.val||"").slice(0,40), date:String(raw.goal.date||"").slice(0,10) };
+    goalData=state.goal?{...state.goal}:legacyGoal();
+    const hasLayout=applyLayout(state.layout);
     _unlockAttempts=0;
     enterApp();
+    if(!hasLayout){ _savedLayout=""; checkLayout(); } // primeira vez: o layout deste navegador ainda não está no arquivo
   }catch(err){
     _unlockAttempts++;
     const left=5-_unlockAttempts;
@@ -2562,8 +2594,8 @@ $("o-retry").onclick=init;
   panel.addEventListener("click",e=>e.stopPropagation()); // continua aberto ao marcar várias colunas
   COLS.forEach(c=>{
     const lbl=document.createElement("label");
-    const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=visibleCols.has(c.id);
-    cb.addEventListener("change",()=>{ if(cb.checked) visibleCols.add(c.id); else visibleCols.delete(c.id); saveVisibleCols(); applyColVisibility(); });
+    const cb=document.createElement("input"); cb.type="checkbox"; cb.dataset.pick=c.id; cb.checked=visibleCols.has(c.id);
+    cb.addEventListener("change",()=>{ if(cb.checked) visibleCols.add(c.id); else visibleCols.delete(c.id); applyColVisibility(); });
     lbl.appendChild(cb); lbl.appendChild(document.createTextNode(" "+c.label));
     panel.appendChild(lbl);
   });

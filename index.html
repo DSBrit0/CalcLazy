@@ -1980,6 +1980,13 @@ function destroyCharts(){ if(_chartTotal){_chartTotal.destroy();_chartTotal=null
 let _arCharts=[];
 function destroyAR(){ _arCharts.forEach(c=>c.destroy()); _arCharts=[]; }
 const snapFlow=h=>(typeof h.flow==="number"&&isFinite(h.flow)?h.flow:0)+(typeof h.flow2==="number"&&isFinite(h.flow2)?h.flow2:0);
+/* Aporte e resgate são degraus: no instante do movimento a linha vai do valor
+   "antes" (total menos o movimento) ao "depois". Entre dois movimentos, o que
+   sobe ou desce é só rendimento. ref aponta para o registro original. */
+function withSteps(pts){
+  const v=[]; pts.forEach((p,i)=>{ if(p.flow) v.push({ t:p.t, inv:p.inv-p.flow, total:p.total-p.flow, ref:i, pre:true }); v.push({ t:p.t, inv:p.inv, total:p.total, ref:i }); });
+  return v;
+}
 function arSeries(){
   let inv=0;
   const out=(state.history||[]).slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(h=>{ const f=snapFlow(h); inv+=f; return { t:new Date(h.date).getTime(), day:snapDay(h.date), total:h.total, inv, gain:h.total-inv, flow:f }; });
@@ -2058,7 +2065,7 @@ function renderAR(){
   const rFont='600 11px "Space Grotesk",system-ui,sans-serif';
   /* escreve o % sobre o aplicado em alguns pontos da linha, sempre incluindo o último */
   const pctOnLine={ id:"pctOnLine", afterDatasetsDraw(ch){
-    const m=ch.getDatasetMeta(1).data, c=ch.ctx, n=small?3:5, t0=ser[0].t, t1=last.t, area=ch.chartArea, used=[];
+    const all=ch.getDatasetMeta(1).data, m=all.filter((_,i)=>vs[i]&&!vs[i].pre), c=ch.ctx, n=small?3:5, t0=ser[0].t, t1=last.t, area=ch.chartArea, used=[];
     if(m.length<2) return;
     const pick=[m.length-1]; for(let k=n-1;k>=1;k--){ const t=t0+(t1-t0)*k/n; let b=0; ser.forEach((p,i)=>{ if(Math.abs(p.t-t)<Math.abs(ser[b].t-t)) b=i; }); pick.push(b); }
     c.save(); c.font=rFont; c.textBaseline="bottom";
@@ -2068,11 +2075,12 @@ function renderAR(){
     c.restore(); } };
   const line=(data,color,extra)=>({ data, borderColor:color, borderWidth:2, tension:0, pointRadius:0, pointHoverRadius:4, ...extra });
 
+  const vs=withSteps(ser);
   mk("chart-ar-area",{ type:"line", data:{ datasets:[
-      line(ser.map(p=>({x:p.t,y:p.inv})),"#c97b22",{ fill:"origin", backgroundColor:"#c97b2280" }),
-      line(ser.map(p=>({x:p.t,y:p.total})),"#2dd4bf",{ fill:{target:0,above:"#14a392",below:"#e5675f"} }) ]},
+      line(vs.map(p=>({x:p.t,y:p.inv})),"#c97b22",{ fill:"origin", backgroundColor:"#c97b2280" }),
+      line(vs.map(p=>({x:p.t,y:p.total})),"#2dd4bf",{ fill:{target:0,above:"#14a392",below:"#e5675f"} }) ]},
     options:{ ...base, scales:{ x:time(ser), y:{ beginAtZero:true, grace:"12%", ticks:{...tk,callback:kfmt}, grid:{color:"#28333d"} } },
-      plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(ser[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=ser[c.dataIndex]; return [`Aplicado: ${fmtBRL(p.inv)}`,`Rendimento: ${fmtSignedBRL(p.gain)}`+(p.inv>0?` (${sp(roi(p.gain,p.inv))} sobre o aplicado)`:""),`Carteira: ${fmtBRL(p.total)}`]; } } } } }, plugins:[pctOnLine] });
+      plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1&&!vs[c.dataIndex].pre, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(ser[vs[c[0].dataIndex].ref].t).toISOString()):"", label:c=>{ const p=ser[vs[c.dataIndex].ref]; return [...(p.flow?[`${p.flow>0?"Aporte":"Resgate"}: ${fmtSignedBRL(p.flow)}`]:[]),`Aplicado: ${fmtBRL(p.inv)}`,`Rendimento: ${fmtSignedBRL(p.gain)}`+(p.inv>0?` (${sp(roi(p.gain,p.inv))} sobre o aplicado)`:""),`Carteira: ${fmtBRL(p.total)}`]; } } } } }, plugins:[pctOnLine] });
   { const v=roi(last.gain,last.inv); kpi("ar-area-kpi",v==null?"":`${sp(v)} sobre o aplicado`,last.gain<0); }
 
   // nada é presumido: aporte ou resgate gravado sem valor é avisado, porque entraria como rendimento
@@ -2095,6 +2103,7 @@ function renderAR(){
   const pctOnBar={ id:"pctOnBar", afterDatasetsDraw(ch){ const c=ch.ctx, z=ch.scales.x.getPixelForValue(0); c.save(); c.font=rFont; c.textBaseline="middle";
     ch.getDatasetMeta(0).data.forEach((b,i)=>{ const x=rows[i], v=x.closed?null:roi(x.g,x.cost); if(v==null) return; c.fillStyle=x.g<0?"#f08a83":"#c3ced8"; c.textAlign=x.g<0?"right":"left"; c.fillText(sp(v),x.g<0?Math.min(b.x,z)-5:Math.max(b.x,z)+5,b.y); });
     c.restore(); } };
+  { const bx=$("chart-ar-result").parentNode, hh=rows.length*(small?18:15)+34; bx.style.minHeight=hh+"px"; if(window.innerWidth<=760) bx.style.height=hh+"px"; } // altura acompanha a quantidade de ativos
   mk("chart-ar-result",{ type:"bar", data:{ labels:rows.map(x=>cut(x.name)), datasets:[{ data:rows.map(x=>x.g), backgroundColor:rows.map(x=>x.g<0?"#e5675f":"#14a392"), borderRadius:2, barPercentage:.8, categoryPercentage:.9 }] },
     options:{ responsive:true, maintainAspectRatio:false, indexAxis:"y", layout:{padding:{right:small?18:34}}, animation:{duration:300}, interaction:{mode:"nearest",axis:"y",intersect:false},
       scales:{ x:{ grace:small?"24%":"14%", ticks:{...tk,maxTicksLimit:6,callback:kfmt}, grid:{color:"#28333d"} }, y:{ ticks:{color:"#c3ced8",font:{size:small?10:10.5},autoSkip:false}, grid:{display:false} } },
@@ -2157,27 +2166,29 @@ function openHistModal(){
     // Chart 1 — Patrimônio Total
     const totalOpts=chartOpts();
     /* eixo proporcional ao tempo: meses com muitos registros não esticam o gráfico */
-    const times=hist.map(h=>new Date(h.date).getTime());
+    const times=hist.map(h=>new Date(h.date).getTime()), vt=withSteps(hist.map((h,i)=>({t:times[i],inv:0,total:h.total,flow:i?snapFlow(h):0})));
     totalOpts.scales.x={ type:"linear", min:Math.min(...times), max:Math.max(...times)+(times.length<2?864e5:0),
       ticks:{ color:"#8a99a6", font:{size:11}, maxTicksLimit:window.innerWidth<600?4:7, maxRotation:0, callback:v=>fmtDateLabel(new Date(v).toISOString()) }, grid:{color:"#28333d"} };
     totalOpts.scales.y.grace="5%"; totalOpts.scales.y.beginAtZero=true;
     totalOpts.layout={padding:{right:8}};
     totalOpts.plugins.tooltip.displayColors=false;
+    totalOpts.plugins.tooltip.filter=c=>!vt[c.dataIndex].pre;
     totalOpts.plugins.tooltip.callbacks={
-      title:ctx=>fmtDateFull(hist[ctx[0].dataIndex].date),
+      title:ctx=>ctx.length?fmtDateFull(hist[vt[ctx[0].dataIndex].ref].date):"",
       label:ctx=>fmtBRL(ctx.raw.y),
       afterLabel:ctx=>{
-        const i=ctx.dataIndex, h=hist[i];
+        const i=vt[ctx.dataIndex].ref, h=hist[i], mov=snapFlow(h);
         const lines=[];
         if(h.kind && SNAP_KIND_LABEL[h.kind]) lines.push(`Tipo: ${SNAP_KIND_LABEL[h.kind]}`);
         if(h.est===true) lines.push("Saldo estimado");
-        if(typeof h.flow==="number" && isFinite(h.flow) && h.flow) lines.push(`${h.flow<0?"Saída":"Aporte"}: ${fmtBRL(Math.abs(h.flow))}`);
+        if(mov) lines.push(`${mov<0?"Saída":"Aporte"}: ${fmtBRL(Math.abs(mov))}`);
         if(typeof h.note==="string" && h.note) lines.push(...wrapNote(h.note));
         if(i>0){
           const prev=hist[i-1].total, diff=h.total-prev;
           const pct=prev? (diff/prev*100) : null;
           const pctTxt=pct===null?"":` (${pct>0?"+":pct<0?"−":""}${Math.abs(pct).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%)`;
           lines.push(`Variação: ${fmtSignedBRL(diff)}${pctTxt}`);
+          if(mov) lines.push(`Rendimento no período: ${fmtSignedBRL(diff-mov)}`);
         }
         return lines;
       }
@@ -2187,13 +2198,13 @@ function openHistModal(){
       data:{
         datasets:[{
           label:"Patrimônio Total",
-          data:hist.map((h,i)=>({x:times[i],y:h.total})),
+          data:vt.map(p=>({x:p.t,y:p.total})),
           borderColor:"#2dd4bf",
           backgroundColor:"#2dd4bf18",
-          fill:true, tension:0, pointRadius:4, pointHoverRadius:6,
-          pointBackgroundColor:hist.map(h=>hollow(h)?"#141b22":snapColor(h)),
-          pointBorderColor:hist.map(h=>hollow(h)?snapColor(h):"#141b22"),
-          pointBorderWidth:hist.map(h=>hollow(h)?2:1)
+          fill:true, tension:0, pointRadius:vt.map(p=>p.pre?0:4), pointHoverRadius:vt.map(p=>p.pre?0:6),
+          pointBackgroundColor:vt.map(p=>hist[p.ref]).map(h=>hollow(h)?"#141b22":snapColor(h)),
+          pointBorderColor:vt.map(p=>hist[p.ref]).map(h=>hollow(h)?snapColor(h):"#141b22"),
+          pointBorderWidth:vt.map(p=>hist[p.ref]).map(h=>hollow(h)?2:1)
         }]
       },
       options:totalOpts

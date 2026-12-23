@@ -271,7 +271,7 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .hist-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted)}
 .hist-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 /* aba Aporte x Rendimento: quatro gráficos na mesma tela */
-.ar-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"area rosca" "area result" "cdi result";grid-template-rows:auto 1fr auto;gap:12px}
+.ar-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"area rosca" "area result" "cdi result";grid-template-rows:auto 1fr auto;gap:12px;margin-bottom:14px}
 .ar-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 14px;min-width:0}
 .ar-card h4{margin:0 0 6px;font-size:13px;font-weight:600}
 .ar-card .hist-legend{margin-top:6px}
@@ -281,13 +281,10 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .ar-split{display:flex;align-items:center;gap:18px}.ar-split .ar-box{flex:0 0 104px;height:104px;min-width:0;width:104px}
 .ar-pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:17px;pointer-events:none}
 .ar-num{display:grid;gap:3px;font-size:12px;color:var(--muted)}.ar-num b{display:block;font-family:var(--mono);font-size:15px;font-weight:600;color:var(--ink);white-space:nowrap}
-.ar-note{margin:6px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted)}
-.ar-costs{margin-top:12px;font-size:13px}.ar-costs summary{cursor:pointer;color:var(--teal);padding:8px 0}
-.ar-costs label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid var(--line-soft)}
-.ar-costs input,.snap-flow input{width:150px;background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:var(--radius-sm);padding:8px 10px;font-family:var(--mono);font-size:16px;text-align:right}
-.ar-costs .cols{columns:2;column-gap:28px}.ar-costs label{break-inside:avoid}
+.modal .ar-note{margin:6px 0 0;font-size:11.5px;line-height:1.45;color:var(--muted)}
+.snap-flow input{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:var(--radius-sm);padding:8px 10px;font-family:var(--mono);font-size:16px;text-align:right}
 .snap-flow{margin-bottom:18px}.snap-flow label{display:block;font-size:13px;margin-bottom:8px}.snap-flow input{width:100%}
-@media (max-width:760px){.ar-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"area" "rosca" "result" "cdi";grid-template-rows:none}.ar-area .ar-box,.ar-cdi .ar-box{flex:none;height:220px}.ar-result .ar-box{flex:none;height:440px}.ar-split .ar-box{flex:0 0 112px;width:112px;height:112px}.ar-num{gap:7px}.ar-costs .cols{columns:1}.hist-tabs{overflow-x:auto}.hist-tab{white-space:nowrap;padding:8px 12px}}
+@media (max-width:760px){.ar-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"area" "rosca" "result" "cdi";grid-template-rows:none}.ar-area .ar-box,.ar-cdi .ar-box{flex:none;height:220px}.ar-result .ar-box{flex:none;height:440px}.ar-split .ar-box{flex:0 0 112px;width:112px;height:112px}.ar-num{gap:7px}.hist-tabs{overflow-x:auto}.hist-tab{white-space:nowrap;padding:8px 12px}}
 .snap-type-options{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
 .snap-type-opt{display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 14px;border-radius:var(--radius-sm);border:1.5px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}
 .snap-type-opt:hover{border-color:var(--teal);background:var(--surface-3)}
@@ -328,7 +325,7 @@ thead th[data-col].col-drag-over-right{box-shadow:inset -3px 0 0 var(--teal)}
 .fund-agg{color:var(--muted);font-style:italic;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:6px 8px}
 tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bottom:1px solid var(--line-soft)}
 .fund-panel{display:flex;flex-direction:column;gap:6px}
-.fund-item{display:grid;grid-template-columns:1fr 1fr 1fr 210px auto auto;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;padding:6px 8px}
+.fund-item{display:grid;grid-template-columns:1fr 1fr 1fr 210px 130px auto auto;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--line-soft);border-radius:8px;padding:6px 8px}
 .fund-item.fund-open{border-color:var(--teal-dim)}
 .cur-wrap{display:flex;align-items:center;gap:4px}
 .cur-wrap .cellinput{flex:1;min-width:0}
@@ -463,13 +460,13 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
     <table>
       <thead><tr>
         <th class="drag-col"></th><th class="expand-col"></th><th class="skip-col-th" title="Excluir do rebalanceamento"><span id="skip-count" class="skip-count"></span><input type="checkbox" id="skip-all-cb" class="skip-cb" title="Excluir/incluir todos"></th><th data-col="name">Caixinha</th><th data-col="account">Conta</th><th data-col="cnpj">CNPJ</th><th class="tagcell" data-col="tags">Tags</th>
-        <th class="r" data-col="targetPct">Alvo %</th><th class="r" data-col="current">Atual R$</th><th class="r" data-col="minMove">Mín. mov.</th>
+        <th class="r" data-col="targetPct">Alvo %</th><th class="r" data-col="current">Atual R$</th><th class="r" data-col="cost" title="Quanto você aplicou neste ativo. Base do gráfico Quem rendeu e quem perdeu">Aplicado R$</th><th class="r" data-col="minMove">Mín. mov.</th>
         <th class="r" data-col="tv">Alvo R$</th><th data-col="dev">Desvio</th><th class="r" data-col="devRel">Vs. Média</th><th class="r" data-col="driftShare">Drift %</th><th class="r" data-col="amount">Comprar / Vender</th><th class="r" data-col="finalPct">Final %</th>
       </tr></thead>
       <tbody id="tbody"></tbody>
       <tfoot><tr>
         <td></td><td></td><td></td><td class="lbl" data-col="name">Totais</td><td data-col="account"></td><td data-col="cnpj"></td><td data-col="tags"></td>
-        <td class="r" data-col="targetPct" id="f-pct">—</td><td class="r" data-col="current" id="f-cur">—</td><td data-col="minMove"></td>
+        <td class="r" data-col="targetPct" id="f-pct">—</td><td class="r" data-col="current" id="f-cur">—</td><td class="r" data-col="cost" id="f-cost">—</td><td data-col="minMove"></td>
         <td class="r" data-col="tv" id="f-tv">—</td><td data-col="dev"></td><td data-col="devRel"></td><td data-col="driftShare"></td><td class="r" data-col="amount" id="f-move">—</td><td class="r" data-col="finalPct" id="f-fin">100%</td>
       </tr></tfoot>
     </table>
@@ -542,9 +539,8 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
         <section class="ar-card ar-rosca"><h4>De onde vem o dinheiro hoje</h4><div class="ar-split"><div class="ar-box"><canvas id="chart-ar-rosca"></canvas><div class="ar-pct" id="ar-pct"></div></div><div class="ar-num" id="ar-num"></div></div></section>
         <section class="ar-card ar-result"><h4>Quem rendeu e quem perdeu</h4><div class="ar-box"><canvas id="chart-ar-result"></canvas></div><p class="ar-note" id="ar-result-note"></p></section>
         <section class="ar-card ar-cdi"><h4>Rendimento contra o CDI</h4><div class="ar-box"><canvas id="chart-ar-cdi"></canvas></div>
-          <div class="hist-legend"><span><i style="background:#2dd4bf"></i>Sua carteira</span><span><i style="background:#9a7be0"></i>Mesmo dinheiro no CDI</span></div><p class="ar-note" id="ar-cdi-note"></p></section>
+          <div class="hist-legend"><span><i style="background:#2dd4bf"></i>Sua carteira</span><span><i style="background:#9a7be0"></i>Mesmo dinheiro no CDI</span></div><p class="ar-note" id="ar-cdi-note"></p><p class="ar-note" id="ar-cdi-src"></p></section>
       </div>
-      <details class="ar-costs"><summary>Ajustar valor aplicado por ativo</summary><p class="ar-note">Rendimento do ativo = valor atual menos valor aplicado. Deixe vazio o que não quer comparar.</p><div class="cols" id="ar-costs"></div></details>
     </div>
     <div id="hist-empty" class="hist-empty hide">
       Nenhum snapshot registrado ainda.<br>
@@ -653,6 +649,7 @@ const COLS = [
   { id:"tags",      label:"Tags" },
   { id:"targetPct", label:"Alvo %" },
   { id:"current",   label:"Atual R$" },
+  { id:"cost",      label:"Aplicado R$" },
   { id:"minMove",   label:"Mín. mov." },
   { id:"tv",        label:"Alvo R$" },
   { id:"dev",        label:"Desvio" },
@@ -662,7 +659,7 @@ const COLS = [
   { id:"finalPct",  label:"Final %" },
 ];
 function loadVisibleCols(){
-  try{ const s=localStorage.getItem("calclazy.cols"); if(s){ const v=JSON.parse(s); if(Array.isArray(v)) return new Set(v); } }catch(e){}
+  try{ const s=localStorage.getItem("calclazy.cols"); if(s){ const v=JSON.parse(s); if(Array.isArray(v)){ const st=new Set(v); if(!localStorage.getItem("calclazy.cols.cost")){ st.add("cost"); localStorage.setItem("calclazy.cols.cost","1"); localStorage.setItem("calclazy.cols",JSON.stringify([...st])); } return st; } } }catch(e){}
   return new Set(COLS.map(c=>c.id));
 }
 let visibleCols=loadVisibleCols();
@@ -698,7 +695,7 @@ function fmtFieldOnLoad(field, val){
   if(val==null||val==="") return "";
   const v=parseNum(val); if(!v) return "";
   if(field==="targetPct") return v.toLocaleString("pt-BR",{maximumFractionDigits:4})+"%";
-  if(field==="current"||field==="minMove") return fmtBRL(v);
+  if(field==="current"||field==="minMove"||field==="cost") return fmtBRL(v);
   if(field==="usd") return fmtUSD(v);
   return ""+val;
 }
@@ -1005,6 +1002,14 @@ function curControl(a, f){
   if(usd){ const brl=el("div","cur-brl"); brl.id="c-brl-"+f.id; brl.textContent="≈ "+fmtBRL(parseNum(f.current)); brl.title="Valor em reais usado no rebalanceamento (PTAX de venda)"; box.appendChild(brl); }
   return box;
 }
+/* valor aplicado (custo) do fundo: número, ou ausente quando não informado */
+function hasCost(f){ return typeof f.cost==="number"&&isFinite(f.cost); }
+function setCost(f, txt){ if(String(txt).trim()==="") delete f.cost; else f.cost=parseNum(txt); }
+function renderCostTotals(){
+  let sum=0;
+  state.assets.forEach(a=>{ const fs=(a.funds||[]).filter(hasCost), c=fs.reduce((s,f)=>s+f.cost,0); sum+=c; const e=$("c-cost-"+a.id); if(e) e.textContent=fs.length?fmtBRL(c):"—"; });
+  const t=$("f-cost"); if(t) t.textContent=sum?fmtBRL(sum):"—";
+}
 function ensureSingleOpen(a){
   let seen=false;
   (a.funds||[]).forEach(f=>{ if(f.open){ if(seen) f.open=false; else seen=true; } });
@@ -1079,9 +1084,9 @@ function fundAllocationsFor(a, amount){
 /* ============================================================
    COLUMN ORDER
    ============================================================ */
-const COL_ORDER_DEFAULT=["name","account","cnpj","tags","targetPct","current","minMove","tv","dev","devRel","driftShare","amount","finalPct"];
+const COL_ORDER_DEFAULT=["name","account","cnpj","tags","targetPct","current","cost","minMove","tv","dev","devRel","driftShare","amount","finalPct"];
 function loadColOrder(){
-  try{ const s=localStorage.getItem("calclazy.colorder"); if(s){ const v=JSON.parse(s); if(Array.isArray(v)){ const ex=new Set(v); return [...v,...COL_ORDER_DEFAULT.filter(c=>!ex.has(c))]; } } }catch(e){}
+  try{ const s=localStorage.getItem("calclazy.colorder"); if(s){ const v=JSON.parse(s); if(Array.isArray(v)){ if(!v.includes("cost")){ const k=v.indexOf("current"); v.splice(k<0?v.length:k+1,0,"cost"); } const ex=new Set(v); return [...v,...COL_ORDER_DEFAULT.filter(c=>!ex.has(c))]; } } }catch(e){}
   return [...COL_ORDER_DEFAULT];
 }
 let colOrder=loadColOrder();
@@ -1096,7 +1101,7 @@ function applyColOrder(){
 /* ============================================================
    COLUMN RESIZE
    ============================================================ */
-const COL_WIDTHS_DEFAULT = {name:160,account:115,cnpj:148,tags:155,targetPct:72,current:108,minMove:88,tv:108,dev:175,devRel:90,driftShare:80,amount:140,finalPct:72};
+const COL_WIDTHS_DEFAULT = {name:160,account:115,cnpj:148,tags:155,targetPct:72,current:146,cost:128,minMove:88,tv:108,dev:175,devRel:90,driftShare:80,amount:140,finalPct:72};
 function loadColWidths(){
   try{ const s=localStorage.getItem("calclazy.colw"); if(s) return {...COL_WIDTHS_DEFAULT,...JSON.parse(s)}; }catch(e){}
   return {...COL_WIDTHS_DEFAULT};
@@ -1291,6 +1296,9 @@ function renderTable(){
     } else {
       _t=el("td","r"); const curDiv=el("div","computed dim"); curDiv.id="c-cur-"+a.id; curDiv.textContent=fmtBRL(a.current); curDiv.style.cursor="pointer"; curDiv.title="Soma dos fundos — expandir para editar"; curDiv.addEventListener("click",()=>{ expandedIds.add(a.id); fullRender(); }); _t.appendChild(curDiv); _t.dataset.col="current"; tr.appendChild(_t);
     }
+    if(single){ _t=tdInput(single.id,"cost","—",fmtFieldOnLoad("cost",single.cost),"num",null,"r","fund"); }
+    else { _t=el("td","r"); const cd=el("div","computed dim"); cd.id="c-cost-"+a.id; cd.style.cursor="pointer"; cd.title="Soma dos fundos — expandir para editar"; cd.addEventListener("click",()=>{ expandedIds.add(a.id); fullRender(); }); _t.appendChild(cd); }
+    _t.dataset.col="cost"; tr.appendChild(_t);
     _t=tdInput(a.id,"minMove","R$ 0,00",fmtFieldOnLoad("minMove",a.minMove),"num",null,"r"); _t.dataset.col="minMove"; tr.appendChild(_t);
     _t=computedCell(`tv-${a.id}`,"r computed dim"); _t.dataset.col="tv"; tr.appendChild(_t);
     _t=devCell(a.id); _t.dataset.col="dev"; tr.appendChild(_t);
@@ -1314,6 +1322,7 @@ function renderFundPanelRow(a){
     const acctInp=el("input","cellinput"); acctInp.placeholder="banco · liquidez"; acctInp.value=f.account||""; acctInp.dataset.id=f.id; acctInp.dataset.field="account"; acctInp.dataset.kind="fund";
     const cnpjInp=el("input","cellinput"); cnpjInp.placeholder="00.000.000/0000-00"; cnpjInp.value=fmtCNPJ(f.cnpj); cnpjInp.dataset.id=f.id; cnpjInp.dataset.field="cnpj"; cnpjInp.dataset.kind="fund";
     const curInp=curControl(a, f);
+    const costInp=el("input","cellinput num"); costInp.inputMode="decimal"; costInp.placeholder="Aplicado R$"; costInp.title="Quanto você aplicou neste fundo"; costInp.value=fmtFieldOnLoad("cost",f.cost); costInp.dataset.id=f.id; costInp.dataset.field="cost"; costInp.dataset.kind="fund";
     const openLbl=el("label","fund-open-toggle");
     const openCb=el("input"); openCb.type="checkbox"; openCb.checked=!!f.open;
     openCb.addEventListener("change",()=>setFundOpen(a.id, f.id, openCb.checked));
@@ -1321,7 +1330,7 @@ function renderFundPanelRow(a){
     const delBtn=el("button","fund-del","🗑"); delBtn.type="button";
     delBtn.title=a.funds.length<=1?"Remover esta caixinha (é o último fundo)":"Remover fundo";
     delBtn.addEventListener("click",()=>removeFund(a.id, f.id));
-    item.appendChild(nameInp); item.appendChild(acctInp); item.appendChild(cnpjInp); item.appendChild(curInp); item.appendChild(openLbl); item.appendChild(delBtn);
+    item.appendChild(nameInp); item.appendChild(acctInp); item.appendChild(cnpjInp); item.appendChild(curInp); item.appendChild(costInp); item.appendChild(openLbl); item.appendChild(delBtn);
     panel.appendChild(item);
   });
   const addBtn=el("button","fund-add-btn","+ adicionar fundo"); addBtn.type="button";
@@ -1388,7 +1397,7 @@ function recalc(){
   const fNetAmt=vis.reduce((s,a)=>s+(R.result[a.id]?.amount||0),0);
   const fDir=fNetAmt>0.005?"buy":fNetAmt<-0.005?"sell":"";
   $("f-pct").textContent=fmtPct(fPct,(fPct%1===0?0:2));
-  $("f-cur").textContent=fmtBRL(fCur);
+  $("f-cur").textContent=fmtBRL(fCur); renderCostTotals();
   $("f-tv").textContent=fmtBRL(fTv);
   $("f-move").textContent=(fDir==="sell"?"−":fDir==="buy"?"+":"")+fmtBRL(Math.abs(fNetAmt));
   $("f-move").style.color=fDir==="buy"?"var(--teal)":fDir==="sell"?"var(--amber)":"";
@@ -1572,12 +1581,13 @@ $("tbody").addEventListener("input", e=>{
   const t=e.target; if(!t.dataset || !t.dataset.field) return;
   const ctx=targetFor(t); if(!ctx) return;
   const obj=ctx.fund||ctx.asset;
+  if(t.dataset.field==="cost"){ setCost(obj,t.value); markDirty(true); renderCostTotals(); return; }
   obj[t.dataset.field]=t.value;
   if(t.dataset.field==="usd"&&ctx.fund){ fundToBRL(ctx.fund); const b=$("c-brl-"+ctx.fund.id); if(b) b.textContent="≈ "+fmtBRL(parseNum(ctx.fund.current)); }
   if(ctx.fund) syncAssetCurrent(ctx.asset);
   markDirty(true); recalc();
 });
-const NUM_FIELDS=new Set(["targetPct","current","minMove","usd"]);
+const NUM_FIELDS=new Set(["targetPct","current","minMove","usd","cost"]);
 $("tbody").addEventListener("focusin", e=>{
   const t=e.target; if(!t.dataset||!t.dataset.field) return;
   const field=t.dataset.field;
@@ -1596,6 +1606,7 @@ $("tbody").addEventListener("focusout", e=>{
   const field=t.dataset.field;
   if(field==="cnpj"){ const fmt=fmtCNPJ(t.value); t.value=fmt; obj.cnpj=fmt; return; }
   if(!NUM_FIELDS.has(field)) return;
+  if(field==="cost"){ t.value=fmtFieldOnLoad("cost",obj.cost); return; }
   const v=parseNum(t.value);
   const fmt = v ? (field==="targetPct"
     ? v.toLocaleString("pt-BR",{maximumFractionDigits:4})+"%"
@@ -1735,15 +1746,16 @@ function applyRebalance(){
     +`\n\nVocê poderá desfazer essa ação até fechar ou recarregar a página.`;
   if(!confirm(msg)) return;
   // Salva snapshot completo (incl. fundos) antes de mutar (permite desfazer)
-  lastApplySnapshot = JSON.stringify({ assets: state.assets.map(a=>({...a, funds:(a.funds||[]).map(f=>({...f}))})), cashFlow: state.cashFlow });
+  lastApplySnapshot = JSON.stringify({ assets: state.assets.map(a=>({...a, funds:(a.funds||[]).map(f=>({...f}))})), cashFlow: state.cashFlow, pending: state.pending||0 });
   state.assets.forEach(a=>{
     const r=R.result[a.id];
     if(!r||Math.abs(r.amount)<0.005) return;
     fundAllocationsFor(a, r.amount).forEach(({fund,amount})=>{ const before=parseNum(fund.current); fund.current=fmtBRL(before+amount); fundFromBRL(fund);
       // aporte soma ao valor aplicado; resgate abate na proporção do que saiu
-      if(typeof fund.cost==="number") fund.cost=Math.round((amount>0?fund.cost+amount:(before>0?fund.cost*(1+amount/before):0))*100)/100; });
+      if(hasCost(fund)) fund.cost=Math.round((amount>0?fund.cost+amount:(before>0?fund.cost*(1+amount/before):0))*100)/100; });
     syncAssetCurrent(a);
   });
+  state.pending=Math.round(((state.pending||0)+state.cashFlow-(R.leftover||0)*Math.sign(state.cashFlow))*100)/100; // aporte já somado na lista, à espera do snapshot
   state.cashFlow=0;
   markDirty(true);
   fullRender();
@@ -1754,7 +1766,7 @@ function undoRebalance(){
   if(!lastApplySnapshot) return;
   const prev=JSON.parse(lastApplySnapshot);
   state.assets=prev.assets;
-  state.cashFlow=prev.cashFlow;
+  state.cashFlow=prev.cashFlow; state.pending=prev.pending||0;
   lastApplySnapshot=null;
   markDirty(true);
   fullRender();
@@ -1831,6 +1843,7 @@ function recordSnapshot(type, kind, flow){
   if(kind) snap.kind=kind;
   // Mesmo dia e mesmo registro: substitui o anterior e vai para o fim (é o mais recente)
   const g=snapGroup(snap);
+  if(flow) state.pending=0; // o snapshot passa a guardar esse aporte
   if(flow){ // aportes do mesmo dia somam, para não perder o anterior
     const same=state.history.filter(h=>snapGroup(h)===g);
     snap.flow=Math.round((flow+same.reduce((s,h)=>s+(typeof h.flow==="number"?h.flow:0),0))*100)/100;
@@ -1960,15 +1973,29 @@ function destroyAR(){ _arCharts.forEach(c=>c.destroy()); _arCharts=[]; }
 const snapFlow=h=>(typeof h.flow==="number"&&isFinite(h.flow)?h.flow:0)+(typeof h.flow2==="number"&&isFinite(h.flow2)?h.flow2:0);
 function arSeries(){
   let inv=0;
-  return (state.history||[]).slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(h=>{ const f=snapFlow(h); inv+=f; return { t:new Date(h.date).getTime(), day:snapDay(h.date), total:h.total, inv, gain:h.total-inv, flow:f }; });
+  const out=(state.history||[]).slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(h=>{ const f=snapFlow(h); inv+=f; return { t:new Date(h.date).getTime(), day:snapDay(h.date), total:h.total, inv, gain:h.total-inv, flow:f }; });
+  // a lista principal manda: se ela mudou depois do último snapshot, entra como ponto de agora
+  const cur=state.assets.reduce((s,a)=>s+parseNum(a.current),0), pend=state.pending||0, z=out[out.length-1], now=Date.now();
+  if(out.length && (Math.abs(cur-z.total)>.005||Math.abs(pend)>.005) && now>=z.t) out.push({ t:now, day:snapDay(new Date(now).toISOString()), total:cur, inv:inv+pend, gain:cur-inv-pend, flow:pend, live:true });
+  return out;
 }
-/* índice do CDI no dia (interpolado entre os pontos guardados) */
+/* CDI diário do Banco Central (SGS, série 12, em % ao dia). Buscado a cada
+   abertura do app, desde o primeiro snapshot. A última resposta fica em
+   state.bench e vai junto quando a carteira é salva: sem rede, vale a última. */
+const validCdi=x=>Array.isArray(x)&&/^\d{4}-\d\d-\d\d$/.test(x[0])&&typeof x[1]==="number"&&x[1]>=0&&x[1]<1;
+let _cdiState="idle", _cdiIdx=null;
+function cdiIndex(){
+  const c=(state.bench&&state.bench.cdi)||[]; if(!c.length) return null;
+  if(_cdiIdx && _cdiIdx.src===c) return _cdiIdx;
+  let i=1; const at=c.map(([d,v])=>{ const o=[d,i]; i*=1+v/100; return o; }); // a taxa do dia rende até o dia útil seguinte
+  return _cdiIdx={ src:c, at, end:i, last:c[c.length-1][0] };
+}
 function cdiAt(day){
-  const c=(state.bench&&state.bench.cdi)||[]; if(!c.length||day<c[0][0]) return null;
-  let lo=0, hi=c.length-1; if(day>=c[hi][0]) return day===c[hi][0]?c[hi][1]:null;
-  while(hi-lo>1){ const m=(lo+hi)>>1; c[m][0]<=day?lo=m:hi=m; }
-  const T=d=>new Date(d+"T12:00:00").getTime(), [a,x]=c[lo], [b,y]=c[hi];
-  return x*Math.pow(y/x,(T(day)-T(a))/(T(b)-T(a)));
+  const x=cdiIndex(); if(!x) return null;
+  if(day<x.at[0][0]) return null;
+  if(day>x.last) return x.end;
+  let lo=0, hi=x.at.length-1; while(lo<hi){ const m=(lo+hi+1)>>1; x.at[m][0]<=day?lo=m:hi=m-1; }
+  return x.at[lo][0]===day ? x.at[lo][1] : (lo+1<x.at.length ? x.at[lo+1][1] : x.end); // fim de semana e feriado: vale o próximo dia útil
 }
 /* mesmos aportes, nas mesmas datas, a 100% do CDI e já sem o IR de renda fixa
    (22,5% até 180 dias, 20% até 360, 17,5% até 720, 15% depois). Resgate sai do lote mais antigo. */
@@ -1985,18 +2012,28 @@ function cdiSeries(ser){
   }
   return out;
 }
-async function updateCdi(){
-  const c=state.bench&&state.bench.cdi; if(!c||!c.length) return;
-  const last=c[c.length-1][0], from=new Date(last+"T12:00:00"); from.setDate(from.getDate()+1);
-  if(snapDay(from.toISOString())>=snapDay(new Date().toISOString())) return;
+async function fetchCdi(){
   const br=d=>`${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
-  try{
-    const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=${br(from)}&dataFinal=${br(new Date())}`,{cache:"no-store"});
-    if(!r.ok) throw new Error("CDI "+r.status);
-    const j=await r.json(); let i=c[c.length-1][1], n=0;
-    (Array.isArray(j)?j:[]).forEach(x=>{ const m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(x.data||""), v=parseFloat(x.valor); if(!m||!isFinite(v)) return; const d=`${m[3]}-${m[2]}-${m[1]}`; if(d<=c[c.length-1][0]) return; i*=1+v/100; c.push([d,i]); n++; });
-    if(n && _arCharts.length) renderAR();
-  }catch(e){ console.warn("CDI indisponível:",e.message); }
+  const first=(state.history||[]).reduce((m,h)=>Math.min(m,new Date(h.date).getTime()),Date.now());
+  const from=new Date(Math.max(first-7*864e5, Date.now()-3640*864e5)); // o BC aceita até 10 anos por consulta
+  const r=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=${br(from)}&dataFinal=${br(new Date())}`,{cache:"no-store"});
+  if(!r.ok) throw new Error("CDI "+r.status);
+  const j=await r.json();
+  const out=(Array.isArray(j)?j:[]).map(x=>{ const m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(x&&x.data||""); return m?[`${m[3]}-${m[2]}-${m[1]}`,parseFloat(x.valor)]:null; }).filter(x=>x&&validCdi(x)).sort((a,b)=>a[0]<b[0]?-1:1);
+  if(!out.length) throw new Error("CDI sem dados");
+  return out;
+}
+async function updateCdi(){
+  if(_cdiState==="busy") return; _cdiState="busy";
+  for(let k=0;k<2;k++){
+    try{
+      const c=await fetchCdi(), old=(state.bench&&state.bench.cdi)||[];
+      // nunca troca uma série salva mais nova por uma resposta incompleta
+      if(old.length && c[c.length-1][0]<old[old.length-1][0]) throw new Error("CDI mais antigo que o salvo");
+      state.bench={ cdi:c, at:new Date().toISOString() }; _cdiState="ok"; break;
+    }catch(e){ console.warn("CDI indisponível:",e.message); _cdiState="err"; if(k===0) await new Promise(r=>setTimeout(r,3000)); }
+  }
+  if(_arCharts.length) renderAR();
 }
 function renderAR(){
   destroyAR();
@@ -2023,7 +2060,7 @@ function renderAR(){
   [["Aplicado, já sem resgates",fmtBRL(last.inv),"#c97b22"],["Rendimento",fmtSignedBRL(last.gain),last.gain<0?"#e5675f":"#14a392"],["Carteira",fmtBRL(last.total),""]].forEach(([l,v,c])=>{ const d=el("div"), b=document.createElement("b"); b.textContent=v; if(c){ const i=el("span","pie-dot"); i.style.cssText=`background:${c};width:9px;height:9px;margin-right:5px`; d.appendChild(i); } d.appendChild(document.createTextNode(l)); d.appendChild(b); num.appendChild(d); });
 
   const rows=[], none=[];
-  state.assets.forEach(a=>{ const fs=(a.funds||[]).filter(f=>typeof f.cost==="number"); if(!fs.length){ if(parseNum(a.current)) none.push(a.name); return; }
+  state.assets.forEach(a=>{ const fs=(a.funds||[]).filter(hasCost); if(!fs.length){ if(parseNum(a.current)) none.push(a.name); return; }
     const cost=fs.reduce((s,f)=>s+f.cost,0), cur=fs.reduce((s,f)=>s+parseNum(f.current),0); rows.push({ name:(a.name||"(sem nome)").trim(), cost, cur, g:cur-cost }); });
   const closed=(state.realized||[]).reduce((s,x)=>s+x.gain,0);
   if(state.realized&&state.realized.length) rows.push({ name:"Ativos encerrados", g:closed, closed:true });
@@ -2033,7 +2070,7 @@ function renderAR(){
     options:{ responsive:true, maintainAspectRatio:false, indexAxis:"y", animation:{duration:300}, interaction:{mode:"nearest",axis:"y",intersect:false},
       scales:{ x:{ ticks:{...tk,maxTicksLimit:6,callback:kfmt}, grid:{color:"#28333d"} }, y:{ ticks:{color:"#c3ced8",font:{size:10.5},autoSkip:false}, grid:{display:false} } },
       plugins:{ legend:{display:false}, tooltip:{ ...tip, callbacks:{ title:c=>rows[c[0].dataIndex].name, label:c=>{ const x=rows[c.dataIndex]; return x.closed?[`Resultado: ${fmtSignedBRL(x.g)}`,...state.realized.map(z=>`${z.name}: ${fmtSignedBRL(z.gain)}`)]:[`Aplicado: ${fmtBRL(x.cost)}`,`Hoje: ${fmtBRL(x.cur)}`,`Resultado: ${fmtSignedBRL(x.g)}${x.cost?` (${p1(x.g/x.cost*100)})`:""}`]; } } } } } });
-  $("ar-result-note").textContent=none.length?`${none.length} ativo${none.length>1?"s":""} sem valor aplicado cadastrado não aparece${none.length>1?"m":""} aqui.`:"";
+  $("ar-result-note").textContent=none.length?`${none.length} ativo${none.length>1?"s":""} sem Aplicado R$ na lista principal não aparece${none.length>1?"m":""} aqui.`:"";
 
   const cd=cdiSeries(ser);
   if(cd.length>1){
@@ -2044,11 +2081,10 @@ function renderAR(){
       options:{ ...base, scales:{ x:time(cd), y:{ ticks:{...tk,callback:kfmt}, grid:{color:"#28333d"} } },
         plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(cd[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=cd[c.dataIndex]; return [`Carteira: ${fmtSignedBRL(p.gain)}`,`CDI: ${fmtSignedBRL(p.cdi)}`,`Diferença: ${fmtSignedBRL(p.gain-p.cdi)}`]; } } } } } });
     $("ar-cdi-note").textContent=`Até ${fmtDateLabel(new Date(z.t).toISOString())}, a carteira rendeu ${fmtBRL(z.gain)} e o CDI teria rendido ${fmtBRL(z.cdi)}, os dois já sem o IR: ${fmtBRL(Math.abs(df))} ${df<0?"abaixo":"acima"}.`;
-  } else $("ar-cdi-note").textContent="Sem histórico do CDI para comparar.";
+  } else $("ar-cdi-note").textContent=_cdiState==="busy"?"Buscando o CDI no Banco Central…":"Sem dados do CDI para comparar.";
+  const ix=cdiIndex(), dBR=d=>d.split("-").reverse().join("/");
+  $("ar-cdi-src").textContent=ix?`CDI do Banco Central até ${dBR(ix.last)}. `+(_cdiState==="ok"?`Atualizado ${fmtDateFull(state.bench.at)}.`:_cdiState==="busy"?"Atualizando…":"Não foi possível atualizar agora: usando os dados salvos."):"";
 
-  const box=$("ar-costs"); box.innerHTML="";
-  state.assets.forEach(a=>(a.funds||[]).forEach(f=>{ const l=el("label"), n=el("span"), i=document.createElement("input"); n.textContent=(a.name||"(sem nome)")+((a.funds.length>1&&f.name)?" · "+f.name:""); i.inputMode="decimal"; i.placeholder="–"; i.value=typeof f.cost==="number"?fmtBRL(f.cost):"";
-    i.addEventListener("change",()=>{ if(i.value.trim()==="") delete f.cost; else f.cost=parseNum(i.value); markDirty(true); renderAR(); }); l.append(n,i); box.appendChild(l); }));
 }
 
 function openHistModal(){
@@ -2254,7 +2290,7 @@ document.querySelectorAll(".hist-tab").forEach(tab=>{
     $("hist-pane-assets").classList.toggle("hide",t!=="assets");
     $("hist-pane-tags").classList.toggle("hide",t!=="tags");
     $("hist-pane-ar").classList.toggle("hide",t!=="ar"||!(state.history||[]).length);
-    if(t==="ar"){ renderAR(); updateCdi(); } else destroyAR();
+    if(t==="ar"){ renderAR(); if(_cdiState==="err") updateCdi(); } else destroyAR();
     if(tab.scrollIntoView) tab.scrollIntoView({block:"nearest",inline:"nearest"});
     const isTags=t==="tags";
     $("hist-empty").classList.toggle("hide",isTags||(state.history||[]).length>0);
@@ -2280,7 +2316,7 @@ document.querySelectorAll(".snap-type-opt").forEach(btn=>{
     _snapKind=kind;
     document.querySelectorAll(".snap-type-opt").forEach(b=>b.style.borderColor=b===btn?"var(--teal)":"");
     $("snap-flow-lbl").textContent=kind==="resgate"?"Quanto você resgatou?":"Quanto você aplicou?";
-    $("snap-flow").classList.remove("hide"); $("snap-flow-val").value=""; $("snap-flow-val").focus();
+    $("snap-flow").classList.remove("hide"); const pd=state.pending||0; $("snap-flow-val").value=(kind==="resgate"?pd<0:pd>0)?Math.abs(pd).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):""; $("snap-flow-val").focus();
   });
 });
 $("snap-type-cancel").onclick=closeSnapTypeModal;
@@ -2301,7 +2337,7 @@ function gatePane(id){ ["gate-connecting","gate-unlock","gate-setup"].forEach(p=
 function enterApp(){ $("gate").classList.add("hide"); $("app").classList.remove("hide");
   $("flow").value = state.cashFlow ? fmtBRL(state.cashFlow) : "";
   fullRender(); session.unlocked=true; markDirty(false);
-  renderFxBtn(); updateFx(true);
+  renderFxBtn(); updateFx(true); updateCdi();
   applyColWidths(); // recalcula agora que o container está visível com a largura real
 }
 
@@ -2348,7 +2384,8 @@ async function unlock(){
     if(Array.isArray(raw.history)) state.history=compactHistory(raw.history);
     if(raw.fx && typeof raw.fx.rate==="number" && isFinite(raw.fx.rate) && raw.fx.rate>0)
       state.fx={ rate:raw.fx.rate, at:String(raw.fx.at||""), fetchedAt:String(raw.fx.fetchedAt||"") };
-    if(raw.bench && Array.isArray(raw.bench.cdi)) state.bench={ cdi:raw.bench.cdi.filter(x=>Array.isArray(x)&&/^\d{4}-\d\d-\d\d$/.test(x[0])&&x[1]>0) };
+    if(raw.bench && Array.isArray(raw.bench.cdi)) state.bench={ cdi:raw.bench.cdi.filter(validCdi), at:String(raw.bench.at||"") };
+    if(typeof raw.pending==="number"&&isFinite(raw.pending)) state.pending=raw.pending;
     if(Array.isArray(raw.realized)) state.realized=raw.realized.filter(x=>x&&typeof x.name==="string"&&typeof x.gain==="number"&&isFinite(x.gain));
     /* Sanitiza cada ativo (caixinha): valida campos críticos e migra o formato
        antigo (sem sub-fundos) para o modelo caixinha+fundos automaticamente */

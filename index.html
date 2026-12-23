@@ -274,6 +274,7 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .ar-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"area rosca" "area result" "cdi result";grid-template-rows:auto 1fr auto;gap:12px;margin-bottom:14px}
 .ar-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:12px 14px;min-width:0}
 .ar-card h4{margin:0 0 6px;font-size:13px;font-weight:600}
+.ar-card h4{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.ar-kpi{font-weight:600;color:var(--teal)}.ar-kpi.neg{color:var(--danger)}.ar-kpi.mut{color:var(--muted);font-weight:400;font-size:12px}
 .ar-card .hist-legend{margin-top:6px}
 .ar-box{position:relative;width:100%}
 .ar-area,.ar-cdi,.ar-result{display:flex;flex-direction:column}.ar-area .ar-box,.ar-cdi .ar-box{flex:1;min-height:165px}.ar-result .ar-box{flex:1;min-height:318px}
@@ -534,11 +535,11 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
     </div>
     <div id="hist-pane-ar" class="hist-pane hide">
       <div class="ar-grid">
-        <section class="ar-card ar-area"><h4>Aplicado e rendimento</h4><div class="ar-box"><canvas id="chart-ar-area"></canvas></div>
+        <section class="ar-card ar-area"><h4>Aplicado e rendimento <span class="ar-kpi" id="ar-area-kpi"></span></h4><div class="ar-box"><canvas id="chart-ar-area"></canvas></div>
           <div class="hist-legend"><span><i style="background:#c97b22"></i>Aplicado</span><span><i style="background:#14a392"></i>Rendimento</span></div></section>
         <section class="ar-card ar-rosca"><h4>De onde vem o dinheiro hoje</h4><div class="ar-split"><div class="ar-box"><canvas id="chart-ar-rosca"></canvas><div class="ar-pct" id="ar-pct"></div></div><div class="ar-num" id="ar-num"></div></div></section>
-        <section class="ar-card ar-result"><h4>Quem rendeu e quem perdeu</h4><div class="ar-box"><canvas id="chart-ar-result"></canvas></div><p class="ar-note" id="ar-result-note"></p></section>
-        <section class="ar-card ar-cdi"><h4>Rendimento contra o CDI</h4><div class="ar-box"><canvas id="chart-ar-cdi"></canvas></div>
+        <section class="ar-card ar-result"><h4>Quem rendeu e quem perdeu <span class="ar-kpi mut">% sobre o aplicado em cada ativo</span></h4><div class="ar-box"><canvas id="chart-ar-result"></canvas></div><p class="ar-note" id="ar-result-note"></p></section>
+        <section class="ar-card ar-cdi"><h4>Rendimento contra o CDI <span class="ar-kpi" id="ar-cdi-kpi"></span></h4><div class="ar-box"><canvas id="chart-ar-cdi"></canvas></div>
           <div class="hist-legend"><span><i style="background:#2dd4bf"></i>Sua carteira</span><span><i style="background:#9a7be0"></i>Mesmo dinheiro no CDI</span></div><p class="ar-note" id="ar-cdi-note"></p><p class="ar-note" id="ar-cdi-src"></p></section>
       </div>
     </div>
@@ -2008,7 +2009,7 @@ function cdiSeries(ser){
     if(p.flow>0) lots.push({v:p.flow,i,t:p.t});
     else if(p.flow<0){ let need=-p.flow;
       while(need>.005&&lots.length){ const l=lots[0], cur=l.v+net(l,i,p.t), k=Math.min(1,need/cur); done+=net(l,i,p.t)*k; need-=cur*k; l.v*=1-k; if(k>=1) lots.shift(); } }
-    out.push({ t:p.t, cdi:done+lots.reduce((s,l)=>s+net(l,i,p.t),0), gain:p.gain });
+    out.push({ t:p.t, cdi:done+lots.reduce((s,l)=>s+net(l,i,p.t),0), gain:p.gain, inv:p.inv });
   }
   return out;
 }
@@ -2044,20 +2045,34 @@ function renderAR(){
   const time=(d)=>({ type:"linear", min:d[0].t, max:d[d.length-1].t+(d.length<2?864e5:0), ticks:{...tk,maxTicksLimit:small?4:5,maxRotation:0,callback:v=>fmtDateLabel(new Date(v).toISOString())}, grid:{color:"#28333d"} });
   const base={ responsive:true, maintainAspectRatio:false, animation:{duration:300}, interaction:{mode:"nearest",axis:"x",intersect:false} };
   const mk=(id,cfg)=>_arCharts.push(new Chart($(id).getContext("2d"),cfg));
+  const p1=v=>(v<0?"−":"")+Math.abs(v).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%", sp=v=>(v>0?"+":"")+p1(v);
+  const roi=(g,inv)=>inv>0?g/inv*100:null, kpi=(id,txt,neg)=>{ const e=$(id); e.textContent=txt; e.classList.toggle("neg",!!neg); };
+  const rFont='600 11px "Space Grotesk",system-ui,sans-serif';
+  /* escreve o % sobre o aplicado em alguns pontos da linha, sempre incluindo o último */
+  const pctOnLine={ id:"pctOnLine", afterDatasetsDraw(ch){
+    const m=ch.getDatasetMeta(1).data, c=ch.ctx, n=small?3:5, t0=ser[0].t, t1=last.t, area=ch.chartArea, used=[];
+    if(m.length<2) return;
+    const pick=[m.length-1]; for(let k=n-1;k>=1;k--){ const t=t0+(t1-t0)*k/n; let b=0; ser.forEach((p,i)=>{ if(Math.abs(p.t-t)<Math.abs(ser[b].t-t)) b=i; }); pick.push(b); }
+    c.save(); c.font=rFont; c.textBaseline="bottom";
+    pick.forEach(i=>{ const v=roi(ser[i].gain,ser[i].inv); if(v==null) return; const s=sp(v), w=c.measureText(s).width, x=Math.max(area.left,Math.min(m[i].x-w+5,area.right-w)), y=Math.max(m[i].y-9,area.top+12);
+      if(used.some(u=>x<u+w+8&&x+w+8>u)) return; used.push(x);
+      c.fillStyle=v<0?"#f08a83":"#5fe3d2"; c.fillText(s,x,y); c.beginPath(); c.arc(m[i].x,m[i].y,3,0,7); c.fill(); });
+    c.restore(); } };
   const line=(data,color,extra)=>({ data, borderColor:color, borderWidth:2, tension:0, pointRadius:0, pointHoverRadius:4, ...extra });
 
   mk("chart-ar-area",{ type:"line", data:{ datasets:[
       line(ser.map(p=>({x:p.t,y:p.inv})),"#c97b22",{ fill:"origin", backgroundColor:"#c97b2280" }),
       line(ser.map(p=>({x:p.t,y:p.total})),"#2dd4bf",{ fill:{target:0,above:"#14a392",below:"#e5675f"} }) ]},
-    options:{ ...base, scales:{ x:time(ser), y:{ beginAtZero:true, ticks:{...tk,callback:kfmt}, grid:{color:"#28333d"} } },
-      plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(ser[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=ser[c.dataIndex]; return [`Aplicado: ${fmtBRL(p.inv)}`,`Rendimento: ${fmtSignedBRL(p.gain)}`,`Carteira: ${fmtBRL(p.total)}`]; } } } } } });
+    options:{ ...base, scales:{ x:time(ser), y:{ beginAtZero:true, grace:"12%", ticks:{...tk,callback:kfmt}, grid:{color:"#28333d"} } },
+      plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(ser[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=ser[c.dataIndex]; return [`Aplicado: ${fmtBRL(p.inv)}`,`Rendimento: ${fmtSignedBRL(p.gain)}`+(p.inv>0?` (${sp(roi(p.gain,p.inv))} sobre o aplicado)`:""),`Carteira: ${fmtBRL(p.total)}`]; } } } } }, plugins:[pctOnLine] });
+  { const v=roi(last.gain,last.inv); kpi("ar-area-kpi",v==null?"":`${sp(v)} sobre o aplicado`,last.gain<0); }
 
-  const pct=last.total?last.gain/last.total*100:0, p1=v=>v.toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%";
+  const pct=last.total?last.gain/last.total*100:0;
   mk("chart-ar-rosca",{ type:"doughnut", data:{ labels:["Aplicado","Rendimento"], datasets:[{ data:[Math.min(last.inv,last.total),Math.max(last.gain,0)], backgroundColor:["#c97b22","#14a392"], borderColor:"#1b242d", borderWidth:2 }] },
     options:{ responsive:true, maintainAspectRatio:false, cutout:"68%", animation:{duration:300}, plugins:{ legend:{display:false}, tooltip:{ enabled:false } } } });
   $("ar-pct").textContent=p1(pct); $("ar-pct").style.color=last.gain<0?"#e5675f":"";
   const num=$("ar-num"); num.innerHTML="";
-  [["Aplicado, já sem resgates",fmtBRL(last.inv),"#c97b22"],["Rendimento",fmtSignedBRL(last.gain),last.gain<0?"#e5675f":"#14a392"],["Carteira",fmtBRL(last.total),""]].forEach(([l,v,c])=>{ const d=el("div"), b=document.createElement("b"); b.textContent=v; if(c){ const i=el("span","pie-dot"); i.style.cssText=`background:${c};width:9px;height:9px;margin-right:5px`; d.appendChild(i); } d.appendChild(document.createTextNode(l)); d.appendChild(b); num.appendChild(d); });
+  [[`Aplicado, ${p1(last.total?last.inv/last.total*100:0)} da carteira`,fmtBRL(last.inv),"#c97b22"],[`Rendimento, ${p1(pct)} da carteira`,fmtSignedBRL(last.gain),last.gain<0?"#e5675f":"#14a392"],["Carteira",fmtBRL(last.total),""]].forEach(([l,v,c])=>{ const d=el("div"), b=document.createElement("b"); b.textContent=v; if(c){ const i=el("span","pie-dot"); i.style.cssText=`background:${c};width:9px;height:9px;margin-right:5px`; d.appendChild(i); } d.appendChild(document.createTextNode(l)); d.appendChild(b); num.appendChild(d); });
 
   const rows=[], none=[];
   state.assets.forEach(a=>{ const fs=(a.funds||[]).filter(hasCost); if(!fs.length){ if(parseNum(a.current)) none.push(a.name); return; }
@@ -2065,11 +2080,14 @@ function renderAR(){
   const closed=(state.realized||[]).reduce((s,x)=>s+x.gain,0);
   if(state.realized&&state.realized.length) rows.push({ name:"Ativos encerrados", g:closed, closed:true });
   rows.sort((a,b)=>b.g-a.g);
-  const mx=small?18:25, cut=n=>n.length>mx?n.slice(0,mx-6).trim()+"…"+n.slice(-5).trim():n; // mantém o fim: é o que distingue os CRIs
+  const mx=small?15:25, cut=n=>n.length>mx?n.slice(0,mx-6).trim()+"…"+n.slice(-5).trim():n; // mantém o fim: é o que distingue os CRIs
+  const pctOnBar={ id:"pctOnBar", afterDatasetsDraw(ch){ const c=ch.ctx, z=ch.scales.x.getPixelForValue(0); c.save(); c.font=rFont; c.textBaseline="middle";
+    ch.getDatasetMeta(0).data.forEach((b,i)=>{ const x=rows[i], v=x.closed?null:roi(x.g,x.cost); if(v==null) return; c.fillStyle=x.g<0?"#f08a83":"#c3ced8"; c.textAlign=x.g<0?"right":"left"; c.fillText(sp(v),x.g<0?Math.min(b.x,z)-5:Math.max(b.x,z)+5,b.y); });
+    c.restore(); } };
   mk("chart-ar-result",{ type:"bar", data:{ labels:rows.map(x=>cut(x.name)), datasets:[{ data:rows.map(x=>x.g), backgroundColor:rows.map(x=>x.g<0?"#e5675f":"#14a392"), borderRadius:2, barPercentage:.8, categoryPercentage:.9 }] },
-    options:{ responsive:true, maintainAspectRatio:false, indexAxis:"y", animation:{duration:300}, interaction:{mode:"nearest",axis:"y",intersect:false},
-      scales:{ x:{ ticks:{...tk,maxTicksLimit:6,callback:kfmt}, grid:{color:"#28333d"} }, y:{ ticks:{color:"#c3ced8",font:{size:10.5},autoSkip:false}, grid:{display:false} } },
-      plugins:{ legend:{display:false}, tooltip:{ ...tip, callbacks:{ title:c=>rows[c[0].dataIndex].name, label:c=>{ const x=rows[c.dataIndex]; return x.closed?[`Resultado: ${fmtSignedBRL(x.g)}`,...state.realized.map(z=>`${z.name}: ${fmtSignedBRL(z.gain)}`)]:[`Aplicado: ${fmtBRL(x.cost)}`,`Hoje: ${fmtBRL(x.cur)}`,`Resultado: ${fmtSignedBRL(x.g)}${x.cost?` (${p1(x.g/x.cost*100)})`:""}`]; } } } } } });
+    options:{ responsive:true, maintainAspectRatio:false, indexAxis:"y", layout:{padding:{right:small?18:34}}, animation:{duration:300}, interaction:{mode:"nearest",axis:"y",intersect:false},
+      scales:{ x:{ grace:small?"24%":"14%", ticks:{...tk,maxTicksLimit:6,callback:kfmt}, grid:{color:"#28333d"} }, y:{ ticks:{color:"#c3ced8",font:{size:small?10:10.5},autoSkip:false}, grid:{display:false} } },
+      plugins:{ legend:{display:false}, tooltip:{ ...tip, callbacks:{ title:c=>rows[c[0].dataIndex].name, label:c=>{ const x=rows[c.dataIndex]; return x.closed?[`Resultado: ${fmtSignedBRL(x.g)}`,...state.realized.map(z=>`${z.name}: ${fmtSignedBRL(z.gain)}`)]:[`Aplicado: ${fmtBRL(x.cost)}`,`Hoje: ${fmtBRL(x.cur)}`,`Resultado: ${fmtSignedBRL(x.g)}${x.cost?` (${sp(x.g/x.cost*100)})`:""}`]; } } } } }, plugins:[pctOnBar] });
   $("ar-result-note").textContent=none.length?`${none.length} ativo${none.length>1?"s":""} sem Aplicado R$ na lista principal não aparece${none.length>1?"m":""} aqui.`:"";
 
   const cd=cdiSeries(ser);
@@ -2079,9 +2097,10 @@ function renderAR(){
         line(cd.map(p=>({x:p.t,y:p.cdi})),"#9a7be0",{ borderDash:[6,4] }),
         line(cd.map(p=>({x:p.t,y:p.gain})),"#2dd4bf",{ fill:{target:0,above:"#14a39233",below:"#9a7be02e"} }) ]},
       options:{ ...base, scales:{ x:time(cd), y:{ ticks:{...tk,callback:kfmt}, grid:{color:"#28333d"} } },
-        plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(cd[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=cd[c.dataIndex]; return [`Carteira: ${fmtSignedBRL(p.gain)}`,`CDI: ${fmtSignedBRL(p.cdi)}`,`Diferença: ${fmtSignedBRL(p.gain-p.cdi)}`]; } } } } } });
-    $("ar-cdi-note").textContent=`Até ${fmtDateLabel(new Date(z.t).toISOString())}, a carteira rendeu ${fmtBRL(z.gain)} e o CDI teria rendido ${fmtBRL(z.cdi)}, os dois já sem o IR: ${fmtBRL(Math.abs(df))} ${df<0?"abaixo":"acima"}.`;
-  } else $("ar-cdi-note").textContent=_cdiState==="busy"?"Buscando o CDI no Banco Central…":"Sem dados do CDI para comparar.";
+        plugins:{ legend:{display:false}, tooltip:{ ...tip, filter:c=>c.datasetIndex===1, callbacks:{ title:c=>c.length?fmtDateLabel(new Date(cd[c[0].dataIndex].t).toISOString()):"", label:c=>{ const p=cd[c.dataIndex]; const q=p.inv>0; return [`Carteira: ${fmtSignedBRL(p.gain)}${q?` (${sp(p.gain/p.inv*100)})`:""}`,`CDI: ${fmtSignedBRL(p.cdi)}${q?` (${sp(p.cdi/p.inv*100)})`:""}`,`Diferença: ${fmtSignedBRL(p.gain-p.cdi)}`].concat(p.cdi>0?[`Equivale a ${p1(p.gain/p.cdi*100)} do CDI`]:[]); } } } } } });
+    $("ar-cdi-note").textContent=`Até ${fmtDateLabel(new Date(z.t).toISOString())}, a carteira rendeu ${fmtBRL(z.gain)}${z.inv>0?` (${sp(z.gain/z.inv*100)})`:""} e o CDI teria rendido ${fmtBRL(z.cdi)}${z.inv>0?` (${sp(z.cdi/z.inv*100)})`:""}, os dois já sem o IR: ${fmtBRL(Math.abs(df))} ${df<0?"abaixo":"acima"}.`;
+    kpi("ar-cdi-kpi",z.cdi>0?`${p1(z.gain/z.cdi*100)} do CDI`:"",df<0);
+  } else $("ar-cdi-note").textContent=_cdiState==="busy"?"Buscando o CDI no Banco Central…":"Sem dados do CDI para comparar.", kpi("ar-cdi-kpi","");
   const ix=cdiIndex(), dBR=d=>d.split("-").reverse().join("/");
   $("ar-cdi-src").textContent=ix?`CDI do Banco Central até ${dBR(ix.last)}. `+(_cdiState==="ok"?`Atualizado ${fmtDateFull(state.bench.at)}.`:_cdiState==="busy"?"Atualizando…":"Não foi possível atualizar agora: usando os dados salvos."):"";
 

@@ -268,6 +268,8 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .pie-hint{text-align:center;padding:32px 20px;color:var(--muted);font-size:13px}
 .pie-wrap{display:flex;align-items:center;gap:24px;min-height:280px;width:100%;box-sizing:border-box;overflow:hidden}
 /* snapshot type modal */
+.hist-legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;font-size:12px;color:var(--muted)}
+.hist-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .snap-type-options{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
 .snap-type-opt{display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 14px;border-radius:var(--radius-sm);border:1.5px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}
 .snap-type-opt:hover{border-color:var(--teal);background:var(--surface-3)}
@@ -486,6 +488,7 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
     </div>
     <div id="hist-pane-total" class="hist-pane">
       <div class="hist-chart-wrap"><canvas id="chart-total"></canvas></div>
+      <div id="hist-legend" class="hist-legend"></div>
     </div>
     <div id="hist-pane-assets" class="hist-pane hide">
       <div id="asset-filters" class="asset-filters">
@@ -537,6 +540,14 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
       <button type="button" class="snap-type-opt" data-kind="aporte">
         <strong>Aporte</strong>
         <span>Novo dinheiro adicionado à carteira</span>
+      </button>
+      <button type="button" class="snap-type-opt" data-kind="aporte_outro">
+        <strong>Aporte em outro banco</strong>
+        <span>Novo dinheiro em conta fora do BTG</span>
+      </button>
+      <button type="button" class="snap-type-opt" data-kind="resgate">
+        <strong>Resgate</strong>
+        <span>Dinheiro retirado da carteira</span>
       </button>
     </div>
     <div class="btn-row">
@@ -1757,7 +1768,10 @@ $("btn-order").onclick=openOrderModal;
    HISTÓRICO / CHARTS
    ============================================================ */
 const HIST_PALETTE=['#2dd4bf','#f0a04b','#e5675f','#a78bfa','#34d399','#fb923c','#60a5fa','#f472b6','#a3e635','#facc15'];
-const SNAP_KIND_LABEL={ rendimento:"Rendimento/Prejuízo do fundo", aporte:"Aporte" };
+const SNAP_KIND_LABEL={ rendimento:"Rendimento/Prejuízo do fundo", aporte:"Aporte", aporte_outro:"Aporte em outro banco", resgate:"Resgate" };
+const SNAP_KIND_COLOR={ rendimento:"#14a392", aporte:"#c97b22", aporte_outro:"#9a7be0", resgate:"#e5675f" };
+const snapColor=h=>SNAP_KIND_COLOR[h.kind]||"#8a99a6";
+const hollow=h=>h.est===true && h.kind==="rendimento"; // saldo estimado: ponto vazado
 let _chartTotal=null, _chartAssets=null, _chartPie=null;
 let pieSelectedTags=new Set();
 
@@ -1784,6 +1798,8 @@ function recordSnapshot(type, kind){
   markDirty(true);
 }
 
+/* Quebra a observação do snapshot em linhas curtas para caber no pop-up */
+function wrapNote(t){ const out=[]; let l=""; String(t).split(" ").forEach(w=>{ if((l+" "+w).length>38 && l){ out.push(l); l=w; } else l=l?l+" "+w:w; }); if(l) out.push(l); return out; }
 function fmtDateLabel(iso){ const d=new Date(iso); return d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"}); }
 function fmtDateFull(iso){ const d=new Date(iso); return d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}); }
 
@@ -1931,13 +1947,23 @@ function openHistModal(){
 
     // Chart 1 — Patrimônio Total
     const totalOpts=chartOpts();
+    /* eixo proporcional ao tempo: meses com muitos registros não esticam o gráfico */
+    const times=hist.map(h=>new Date(h.date).getTime());
+    totalOpts.scales.x={ type:"linear", min:Math.min(...times), max:Math.max(...times)+(times.length<2?864e5:0),
+      ticks:{ color:"#8a99a6", font:{size:11}, maxTicksLimit:window.innerWidth<600?4:7, maxRotation:0, callback:v=>fmtDateLabel(new Date(v).toISOString()) }, grid:{color:"#28333d"} };
+    totalOpts.scales.y.grace="5%"; totalOpts.scales.y.beginAtZero=true;
+    totalOpts.layout={padding:{right:8}};
+    totalOpts.plugins.tooltip.displayColors=false;
     totalOpts.plugins.tooltip.callbacks={
       title:ctx=>fmtDateFull(hist[ctx[0].dataIndex].date),
-      label:ctx=>fmtBRL(ctx.raw),
+      label:ctx=>fmtBRL(ctx.raw.y),
       afterLabel:ctx=>{
         const i=ctx.dataIndex, h=hist[i];
         const lines=[];
         if(h.kind && SNAP_KIND_LABEL[h.kind]) lines.push(`Tipo: ${SNAP_KIND_LABEL[h.kind]}`);
+        if(h.est===true) lines.push("Saldo estimado");
+        if(typeof h.flow==="number" && isFinite(h.flow) && h.flow) lines.push(`${h.flow<0?"Saída":"Aporte"}: ${fmtBRL(Math.abs(h.flow))}`);
+        if(typeof h.note==="string" && h.note) lines.push(...wrapNote(h.note));
         if(i>0){
           const prev=hist[i-1].total, diff=h.total-prev;
           const pct=prev? (diff/prev*100) : null;
@@ -1950,20 +1976,28 @@ function openHistModal(){
     _chartTotal=new Chart($("chart-total").getContext("2d"),{
       type:"line",
       data:{
-        labels,
         datasets:[{
           label:"Patrimônio Total",
-          data:hist.map(h=>h.total),
+          data:hist.map((h,i)=>({x:times[i],y:h.total})),
           borderColor:"#2dd4bf",
           backgroundColor:"#2dd4bf18",
-          fill:true, tension:0.35, pointRadius:4, pointHoverRadius:6
+          fill:true, tension:0, pointRadius:4, pointHoverRadius:6,
+          pointBackgroundColor:hist.map(h=>hollow(h)?"#141b22":snapColor(h)),
+          pointBorderColor:hist.map(h=>hollow(h)?snapColor(h):"#141b22"),
+          pointBorderWidth:hist.map(h=>hollow(h)?2:1)
         }]
       },
       options:totalOpts
     });
 
+    const lg=$("hist-legend"); lg.innerHTML="";
+    Object.keys(SNAP_KIND_LABEL).filter(k=>hist.some(h=>h.kind===k)).forEach(k=>{ const sp=el("span"), dot=document.createElement("i"); dot.style.background=SNAP_KIND_COLOR[k]; sp.appendChild(dot); sp.appendChild(document.createTextNode(SNAP_KIND_LABEL[k])); lg.appendChild(sp); });
+    if(hist.some(h=>h.est===true)){ const sp=el("span"), dot=document.createElement("i"); dot.style.border="2px solid #14a392"; sp.appendChild(dot); sp.appendChild(document.createTextNode("Saldo estimado")); lg.appendChild(sp); }
+
     // Chart 2 — Por ativo (inicializa mas não exibe ainda)
-    const allNames=[...new Set(hist.flatMap(h=>h.assets.map(a=>a.name)))];
+    // Pontos vindos do extrato só têm o total: ficam fora desta aba
+    const histA=hist.filter(h=>Array.isArray(h.assets)&&h.assets.length), labelsA=labels.filter((_,i)=>Array.isArray(hist[i].assets)&&hist[i].assets.length);
+    const allNames=[...new Set(histA.flatMap(h=>h.assets.map(a=>a.name)))];
     const toggleWrap=$("asset-toggles"); toggleWrap.innerHTML="";
     const datasets=allNames.map((name,i)=>{
       const color=HIST_PALETTE[i%HIST_PALETTE.length];
@@ -1971,16 +2005,16 @@ function openHistModal(){
       btn.className="asset-toggle"; btn.style.borderColor=color; btn.style.color=color;
       btn.textContent=name; btn.dataset.idx=i;
       toggleWrap.appendChild(btn);
-      return { label:name, data:hist.map(h=>{ const a=h.assets.find(x=>x.name===name); return a?a.value:null; }),
+      return { label:name, data:histA.map(h=>{ const a=h.assets.find(x=>x.name===name); return a?a.value:null; }),
         borderColor:color, backgroundColor:"transparent",
-        spanGaps:false, tension:0.35, pointRadius:3, pointHoverRadius:5, borderWidth:2 };
+        spanGaps:true, tension:0.35, pointRadius:3, pointHoverRadius:5, borderWidth:2 };
     });
     /* pop-up de um ativo: nome, valor e quanto cresceu ou caiu desde o ponto
        anterior desse ativo (se faltou no snapshot anterior, o último em que aparece) */
     const assetsOpts=chartOpts();
     assetsOpts.plugins.legend={display:false};
     assetsOpts.plugins.tooltip.callbacks={
-      title:ctx=>fmtDateFull(hist[ctx[0].dataIndex].date),
+      title:ctx=>fmtDateFull(histA[ctx[0].dataIndex].date),
       label:ctx=>`${ctx.dataset.label}: ${fmtBRL(ctx.raw)}`,
       afterLabel:ctx=>{
         const data=ctx.dataset.data, i=ctx.dataIndex;
@@ -1990,17 +2024,17 @@ function openHistModal(){
         const pct=prev ? diff/prev*100 : null;
         const pctTxt=pct===null?"":` (${pct>0?"+":pct<0?"−":""}${Math.abs(pct).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}%)`;
         const verb=diff>0.005?"Cresceu":diff<-0.005?"Caiu":"Sem variação";
-        const since=j===i-1?"desde o ponto anterior":`desde ${fmtDateFull(hist[j].date)}`;
+        const since=j===i-1?"desde o ponto anterior":`desde ${fmtDateFull(histA[j].date)}`;
         return Math.abs(diff)<=0.005 ? `${verb} ${since}` : `${verb} ${fmtBRL(Math.abs(diff))}${pctTxt} ${since}`;
       }
     };
     _chartAssets=new Chart($("chart-assets").getContext("2d"),{
       type:"line",
-      data:{ labels, datasets },
+      data:{ labels:labelsA, datasets },
       options:assetsOpts
     });
     // filtros: Filter In / Filter Out (clique nas pílulas) + tendência (último ponto vs. anterior)
-    const nH=hist.length, last=hist[nH-1], prev=nH>1?hist[nH-2]:null;
+    const nH=histA.length, last=histA[nH-1], prev=nH>1?histA[nH-2]:null;
     const valOf=(h,name)=>{ if(!h) return null; const a=h.assets.find(x=>x.name===name); return a?a.value:null; };
     assetDeltas=allNames.map(name=>{ const v1=valOf(last,name), v0=valOf(prev,name); return (v1==null||v0==null)?null:{diff:v1-v0, pct:v0?(v1-v0)/v0*100:null}; });
     assetNames=allNames;

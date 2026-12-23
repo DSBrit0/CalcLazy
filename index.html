@@ -55,7 +55,7 @@ input{font-family:inherit}
 .gate-lead{color:var(--muted);font-size:13.5px;margin:14px 0 20px}
 label.fld{display:block;margin:0 0 14px}
 label.fld span{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;letter-spacing:.2px}
-input.txt{
+input.txt,select.txt{
   width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);
   border-radius:var(--radius-sm);padding:11px 12px;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s;
 }
@@ -286,6 +286,21 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .snap-flow input{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:var(--radius-sm);padding:8px 10px;font-family:var(--mono);font-size:16px;text-align:right}
 .snap-flow{margin-bottom:18px}.snap-flow label{display:block;font-size:13px;margin-bottom:8px}.snap-flow input{width:100%}
 @media (max-width:760px){.ar-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"area" "rosca" "result" "cdi";grid-template-rows:none}.ar-area .ar-box,.ar-cdi .ar-box{flex:none;height:220px}.ar-result .ar-box{flex:none;height:440px}.ar-split .ar-box{flex:0 0 112px;width:112px;height:112px}.ar-num{gap:7px}.hist-tabs{overflow-x:auto}.hist-tab{white-space:nowrap;padding:8px 12px}}
+.inv-list{border:1px solid var(--line);border-radius:var(--radius-sm);max-height:230px;overflow-y:auto;margin:8px 0 14px}
+.inv-opt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;padding:9px 12px;border:none;border-left:3px solid transparent;border-bottom:1px solid var(--line-soft);background:none;color:var(--ink);font-family:inherit;font-size:13px;cursor:pointer}
+.inv-opt:last-child{border-bottom:none}
+.inv-opt:hover{background:var(--surface-2)}
+.inv-opt.on{background:var(--surface-3);border-left-color:var(--teal)}
+.inv-opt b{font-weight:500}.inv-opt i{font-style:normal;font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.inv-opt small{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+.inv-empty{padding:14px 12px;font-size:13px;color:var(--muted)}
+.inv-prev{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:14px;font-size:13px}
+.inv-prev div{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.inv-prev div span{color:var(--muted)}.inv-prev div b{font-family:var(--mono);font-weight:500}
+.modal .inv-prev p{margin:8px 0 0;font-size:12px;color:var(--amber)}
+.modal #inv-msg{margin:0 0 10px;min-height:0}
+#inv-val{font-family:var(--mono);font-size:18px;text-align:right}
+select.txt{appearance:auto}
 .snap-type-options{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}
 .snap-type-opt{display:flex;flex-direction:column;gap:2px;text-align:left;padding:12px 14px;border-radius:var(--radius-sm);border:1.5px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;font-family:inherit;transition:border-color .15s,background .15s}
 .snap-type-opt:hover{border-color:var(--teal);background:var(--surface-3)}
@@ -477,6 +492,7 @@ tbody .skip-col-th{vertical-align:middle}
       <div id="colpicker" class="colpicker hide"></div>
     </div>
     <button id="clearfilter" class="btn ghost sm hide">Limpar filtro</button>
+    <button id="btn-invest" class="btn primary sm" title="Somar um aporte já feito ao ativo que recebeu o dinheiro">+ Aplicar</button>
     <button id="btn-snapshot" class="btn ghost sm" title="Registrar snapshot manual do patrimônio atual">📸 Snapshot</button>
     <button id="btn-history" class="btn ghost sm">📊 Gráficos</button>
   </div>
@@ -575,6 +591,21 @@ tbody .skip-col-th{vertical-align:middle}
     <div class="btn-row" style="margin-top:6px">
       <button id="hist-close" class="btn ghost">Fechar</button>
     </div>
+  </div>
+</div>
+
+<!-- aplicar em um ativo -->
+<div id="inv-modal" class="modal-bg hide">
+  <div class="modal" role="dialog" aria-labelledby="inv-title">
+    <h3 id="inv-title">Aplicar em um ativo</h3>
+    <p>O valor é somado ao Atual e ao Aplicado do ativo escolhido. Depois, registre o snapshot.</p>
+    <label class="fld"><span>Quanto você aplicou, em R$</span><input id="inv-val" class="txt" type="text" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+    <label class="fld" style="margin-bottom:0"><span>Em qual ativo</span><input id="inv-search" class="txt" type="search" placeholder="Buscar por nome, conta ou CNPJ" autocomplete="off"></label>
+    <div id="inv-list" class="inv-list"></div>
+    <label id="inv-fund-box" class="fld hide"><span>Em qual fundo desta caixinha</span><select id="inv-fund" class="txt"></select></label>
+    <div id="inv-prev" class="inv-prev hide"></div>
+    <div id="inv-msg" class="gate-msg err" role="status"></div>
+    <div class="btn-row"><button id="inv-ok" class="btn primary">Aplicar</button><button id="inv-cancel" class="btn ghost">Cancelar</button></div>
   </div>
 </div>
 
@@ -713,6 +744,7 @@ function parseNum(s){
   const hasDot=t.includes("."), hasComma=t.includes(",");
   if(hasDot&&hasComma){ t=t.replace(/\./g,"").replace(",","."); }
   else if(hasComma){ t=t.replace(",","."); }
+  else if(/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)){ t=t.replace(/\./g,""); } // "2.000" é dois mil
   const v=parseFloat(t);
   return isFinite(v)?v:0;
 }
@@ -1793,6 +1825,7 @@ async function doSave(){
   }
 }
 $("btn-save").onclick=doSave;
+function applyBackup(){ return JSON.stringify({ assets: state.assets.map(a=>({...a, funds:(a.funds||[]).map(f=>({...f}))})), cashFlow: state.cashFlow, pending: state.pending||0, history: state.history||[] }); }
 function applyRebalance(){
   if(Math.abs(state.cashFlow)<0.005) return;
   const R=computeRebalanceWrapped(state.assets, state.cashFlow);
@@ -1803,7 +1836,7 @@ function applyRebalance(){
     +`\n\nVocê poderá desfazer essa ação até fechar ou recarregar a página.`;
   if(!confirm(msg)) return;
   // Salva snapshot completo (incl. fundos) antes de mutar (permite desfazer)
-  lastApplySnapshot = JSON.stringify({ assets: state.assets.map(a=>({...a, funds:(a.funds||[]).map(f=>({...f}))})), cashFlow: state.cashFlow, pending: state.pending||0, history: state.history||[] });
+  lastApplySnapshot = applyBackup();
   state.assets.forEach(a=>{
     const r=R.result[a.id];
     if(!r||Math.abs(r.amount)<0.005) return;
@@ -1829,7 +1862,7 @@ function undoRebalance(){
   markDirty(true);
   fullRender();
   $("flow").value=state.cashFlow ? fmtBRL(state.cashFlow) : "";
-  toast(dropped>0?"Desfeito, junto com o snapshot registrado depois":"Rebalanceamento desfeito");
+  toast(dropped>0?"Desfeito, junto com o snapshot registrado depois":"Movimento desfeito");
 }
 function openOrderModal(){
   const R=computeRebalanceWrapped(state.assets, state.cashFlow);
@@ -2394,6 +2427,68 @@ document.querySelectorAll(".hist-tab").forEach(tab=>{
   });
 });
 
+/* APLICAR: soma um aporte já feito ao fundo escolhido, sem passar pelo rebalanceamento.
+   O valor fica em state.pending até o snapshot, que já abre com ele preenchido. */
+let _invId=null;
+function invFund(){ const a=assetById(_invId); if(!a.id) return null; return (a.funds||[]).find(f=>f.id===$("inv-fund").value)||null; }
+/* o que muda no fundo; usado na prévia e na aplicação, para nunca divergirem */
+function investPlan(f, v){
+  const before=parseNum(f.current), after=Math.round((before+v)*100)/100;
+  // sem Aplicado e já com saldo: não dá para saber o custo antigo, então não inventa
+  const cost=hasCost(f)?Math.round((f.cost+v)*100)/100:(before<=0.005?v:null);
+  return { before, after, cost };
+}
+function renderInvList(){
+  const q=$("inv-search").value.trim().toLowerCase(), qd=q.replace(/\D/g,""), box=$("inv-list"); box.innerHTML="";
+  const L=state.assets.filter(a=>!q||[a.name,...(a.funds||[]).flatMap(f=>[f.name,f.account])].some(x=>(x||"").toLowerCase().includes(q))||(qd.length>3&&(a.funds||[]).some(f=>(f.cnpj||"").replace(/\D/g,"").includes(qd))));
+  L.forEach(a=>{ const b=el("button","inv-opt"+(a.id===_invId?" on":"")), n=el("b"), v=el("i"), c=el("small"); b.type="button"; b.dataset.id=a.id; b.setAttribute("aria-pressed",a.id===_invId);
+    n.textContent=a.name||"(sem nome)"; v.textContent=fmtBRL(parseNum(a.current)); c.textContent=[...new Set((a.funds||[]).map(f=>f.account).filter(Boolean))].join(", ")+((a.funds||[]).length>1?` · ${a.funds.length} fundos`:"");
+    b.append(n,v,c); b.onclick=()=>pickInv(a.id); box.appendChild(b); });
+  if(!L.length) box.appendChild(el("div","inv-empty","Nenhum ativo encontrado."));
+}
+function pickInv(id){
+  _invId=id; const a=assetById(id), sel=$("inv-fund"); sel.innerHTML="";
+  (a.funds||[]).forEach(f=>{ const o=document.createElement("option"); o.value=f.id; o.textContent=(f.name||"(sem nome)")+(f.account?" · "+f.account:"")+" · "+fmtBRL(parseNum(f.current)); sel.appendChild(o); });
+  const open=(a.funds||[]).find(f=>f.open)||(a.funds||[])[0]; if(open) sel.value=open.id;
+  $("inv-fund-box").classList.toggle("hide",(a.funds||[]).length<2);
+  document.querySelectorAll("#inv-list .inv-opt").forEach(b=>{ const on=b.dataset.id===id; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on); });
+  renderInvPrev();
+}
+function renderInvPrev(){
+  $("inv-msg").textContent=""; const f=invFund(), v=Math.round(parseNum($("inv-val").value)*100)/100, box=$("inv-prev");
+  if(!f||!(v>0)){ box.classList.add("hide"); return; }
+  const p=investPlan(f,v); box.innerHTML=""; box.classList.remove("hide");
+  const line=(k,t)=>{ const d=el("div"), x=el("span"), y=el("b"); x.textContent=k; y.textContent=t; d.append(x,y); box.appendChild(d); };
+  line("Atual",`${fmtBRL(p.before)} → ${fmtBRL(p.after)}`);
+  if(p.cost!=null) line("Aplicado",`${hasCost(f)?fmtBRL(f.cost):"vazio"} → ${fmtBRL(p.cost)}`);
+  else { const w=el("p"); w.textContent="Este ativo já tem saldo e está sem Aplicado. Só o Atual será somado, para não criar um rendimento falso."; box.appendChild(w); }
+  if(isUSD(f)&&fxRate()) line("Em dólar",`+ ${fmtUSD(v/fxRate())}`);
+}
+function openInvModal(){
+  _invId=null; $("inv-val").value=""; $("inv-search").value=""; $("inv-fund").innerHTML=""; $("inv-fund-box").classList.add("hide"); $("inv-prev").classList.add("hide"); $("inv-msg").textContent="";
+  renderInvList(); $("inv-modal").classList.remove("hide"); $("inv-list").scrollTop=0; $("inv-val").focus();
+}
+function closeInvModal(){ $("inv-modal").classList.add("hide"); }
+function doInvest(){
+  const v=Math.round(parseNum($("inv-val").value)*100)/100, a=assetById(_invId), f=invFund();
+  if(!(v>0)){ $("inv-msg").textContent="Digite quanto você aplicou."; $("inv-val").focus(); return; }
+  if(!f){ $("inv-msg").textContent="Escolha o ativo que recebeu o dinheiro."; return; }
+  if(isUSD(f)&&!fxRate()){ $("inv-msg").textContent="Este ativo é em dólar e falta a cotação. Toque em US$ no topo para buscar."; return; }
+  lastApplySnapshot=applyBackup();
+  const p=investPlan(f,v); f.current=fmtBRL(p.after); if(p.cost!=null) f.cost=p.cost; fundFromBRL(f); syncAssetCurrent(a);
+  state.pending=Math.round(((state.pending||0)+v)*100)/100;
+  markDirty(true); fullRender(); closeInvModal();
+  toast(`${fmtBRL(v)} somados em ${a.name||"ativo"}. Agora registre o Snapshot.`);
+}
+$("btn-invest").onclick=openInvModal;
+$("inv-ok").onclick=doInvest;
+$("inv-cancel").onclick=closeInvModal;
+$("inv-search").addEventListener("input",renderInvList);
+$("inv-val").addEventListener("input",renderInvPrev);
+$("inv-val").addEventListener("blur",e=>{ const v=parseNum(e.target.value); if(v>0) e.target.value=v.toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}); });
+$("inv-fund").addEventListener("change",renderInvPrev);
+$("inv-modal").addEventListener("click",e=>{ if(e.target===$("inv-modal")) closeInvModal(); });
+
 let _snapKind=null;
 function openSnapTypeModal(){ _snapKind=null; $("snap-flow").classList.add("hide"); document.querySelectorAll(".snap-type-opt").forEach(b=>b.style.borderColor=""); $("snap-type-modal").classList.remove("hide"); }
 $("snap-flow-ok").onclick=()=>{
@@ -2405,7 +2500,7 @@ function closeSnapTypeModal(){ $("snap-type-modal").classList.add("hide"); }
 document.querySelectorAll(".snap-type-opt").forEach(btn=>{
   btn.addEventListener("click",()=>{
     const kind=btn.dataset.kind;
-    if(kind==="rendimento"){ closeSnapTypeModal(); recordSnapshot("manual", kind); toast("Snapshot registrado"); return; }
+    if(kind==="rendimento"){ const pd=state.pending||0; if(pd && !confirm(`Há ${fmtBRL(Math.abs(pd))} de ${pd>0?"aporte":"resgate"} ainda sem snapshot. Registrar como rendimento faria esse valor parecer ${pd>0?"lucro":"prejuízo"} neste ponto do gráfico.\n\nRegistrar assim mesmo?`)) return; closeSnapTypeModal(); recordSnapshot("manual", kind); toast("Snapshot registrado"); return; }
     _snapKind=kind;
     document.querySelectorAll(".snap-type-opt").forEach(b=>b.style.borderColor=b===btn?"var(--teal)":"");
     $("snap-flow-lbl").textContent=kind==="resgate"?"Quanto você resgatou?":"Quanto você aplicou?";
@@ -2425,7 +2520,7 @@ $("btn-lock").onclick=()=>{ if(dirty && !confirm("Há alterações não salvas. 
 /* bloquear apaga da página a senha digitada e a carteira aberta */
 function clearSession(){
   destroyCharts(); state={ assets:[], cashFlow:0, history:[] }; lastApplySnapshot=null; expandedIds.clear(); activeFilters.clear(); goalData={}; renderGoal(); _cdiIdx=null;
-  $("u-pass").value=""; $("flow").value=""; $("order-list").innerHTML=""; $("asset-toggles").innerHTML=""; $("ar-num").innerHTML="";
+  $("u-pass").value=""; $("flow").value=""; $("order-list").innerHTML=""; $("inv-list").innerHTML=""; $("inv-prev").innerHTML=""; $("asset-toggles").innerHTML=""; $("ar-num").innerHTML="";
   fullRender(); markDirty(false);
 }
 window.addEventListener("beforeunload", e=>{ if(dirty){ e.preventDefault(); e.returnValue=""; } });

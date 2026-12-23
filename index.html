@@ -1133,7 +1133,7 @@ function applyColOrder(){
 /* ============================================================
    COLUMN RESIZE
    ============================================================ */
-const COL_WIDTHS_DEFAULT = {name:160,account:115,cnpj:176,tags:155,targetPct:92,current:194,cost:160,minMove:142,tv:108,dev:175,devRel:90,driftShare:80,amount:140,finalPct:72};
+const COL_WIDTHS_DEFAULT = {name:160,account:115,cnpj:176,tags:155,targetPct:92,current:194,cost:160,minMove:150,tv:108,dev:175,devRel:90,driftShare:80,amount:140,finalPct:72};
 function loadColWidths(){
   try{ const s=localStorage.getItem("calclazy.colw"); if(s){ const v=JSON.parse(s); /* larguras antigas cortavam os valores */ [["cnpj",148],["targetPct",72],["current",146],["cost",128],["minMove",88]].forEach(([k,o])=>{ if(v[k]===o) delete v[k]; }); return {...COL_WIDTHS_DEFAULT,...v}; } }catch(e){}
   return {...COL_WIDTHS_DEFAULT};

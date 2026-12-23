@@ -95,7 +95,7 @@ input.txt:focus{border-color:var(--teal);box-shadow:0 0 0 3px #2dd4bf22}
 @keyframes pulse{50%{opacity:.3}}
 .top-actions{display:flex;gap:8px;flex-wrap:wrap}
 
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+.cards{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-bottom:8px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;position:relative;overflow:hidden}
 .card .k{font-size:11.5px;color:var(--muted);letter-spacing:.3px;text-transform:uppercase}
 .card .v{font-size:21px;margin-top:6px;letter-spacing:-.3px}
@@ -108,7 +108,7 @@ input.txt:focus{border-color:var(--teal);box-shadow:0 0 0 3px #2dd4bf22}
 /* goal card */
 .card.goal-card{padding:0;overflow:visible}
 .goal-halves{display:flex;min-height:74px}
-.goal-half{flex:1;padding:14px 16px}
+.goal-half{flex:1;min-width:0;padding:14px 16px}
 .goal-half+.goal-half{border-left:1px solid var(--line)}
 .goal-meta-row{display:flex;align-items:center;gap:6px;margin-top:6px}
 .goal-meta-row input{flex:1;min-width:0;background:transparent;border:none;color:var(--ink);font-family:var(--mono);font-size:21px;font-weight:600;outline:none;padding:0;letter-spacing:-.3px}
@@ -219,7 +219,7 @@ details.how[open] summary{color:var(--ink);border-bottom:1px solid var(--line-so
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.err{border-color:var(--danger)}
 .modal-bg{position:fixed;inset:0;background:#06090c99;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;padding:20px;z-index:40;backdrop-filter:blur(3px)}
-.modal{width:min(460px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+.modal{max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow-y:auto;width:min(460px,100%);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
 .modal h3{margin:0 0 4px;font-size:17px}
 .modal p{color:var(--muted);font-size:13px;margin:0 0 16px}
 .banner{background:#241a10;border:1px solid #f0a04b55;color:var(--amber);border-radius:var(--radius-sm);padding:10px 14px;font-size:12.5px;margin-bottom:14px;display:flex;gap:10px;align-items:flex-start}
@@ -347,6 +347,30 @@ tr.fund-panel-row td{background:var(--bg);padding:10px 14px 14px 44px;border-bot
   .card .v{font-size:18px}
   .brand h1{font-size:18px}
 }
+tbody .skip-col-th{vertical-align:middle}
+@media (max-width:1100px){.goal-half .v,.goal-meta-row input{font-size:17px}}
+@media (max-width:900px){.cards{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:640px){.pie-wrap{flex-direction:column;align-items:stretch}.pie-canvas-box{align-self:center}.pie-legend{flex:none}.pie-legend th,.pie-legend td{padding-left:4px;padding-right:4px}.pie-legend th{white-space:normal;font-size:10px;vertical-align:bottom}.pie-legend td.r{font-size:11px}.pie-legend col.col-tag{width:32%}.pie-legend col.col-val{width:32%}}
+/* celular e tablet em pé */
+@media (max-width:760px){
+  .goal-half{padding:12px}
+  .goal-half .v,.goal-meta-row input{font-size:clamp(14px,4.1vw,18px)}
+  .goal-popover input{font-size:16px}
+  .colpicker{left:0;right:auto}
+  .modal-bg{padding:12px}
+  .modal{padding:18px 16px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+  .order-item{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+  .oi-name{grid-column:1;grid-row:1;white-space:normal}
+  .oi-val{grid-column:2;grid-row:1}
+  .oi-cnpj{grid-column:1;grid-row:2}
+  th[data-col="name"],tbody td[data-col="name"],tfoot td[data-col="name"]{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--line)}
+  tbody td[data-col="name"]{background:var(--surface)}
+  thead th[data-col="name"]{z-index:3}
+  tr.fund-panel-row td{overflow:visible;padding:10px 8px 14px}
+  .fund-panel{position:sticky;left:8px;width:calc(100vw - 2*clamp(12px,4vw,3cm) - 20px)}
+  .fund-item{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+}
+@media (max-width:350px){.goal-halves{flex-direction:column}.goal-half+.goal-half{border-left:none;border-top:1px solid var(--line)}}
 @media (prefers-reduced-motion:reduce){*{transition:none !important;animation:none !important}}
 </style>
 </head>
@@ -1109,9 +1133,9 @@ function applyColOrder(){
 /* ============================================================
    COLUMN RESIZE
    ============================================================ */
-const COL_WIDTHS_DEFAULT = {name:160,account:115,cnpj:148,tags:155,targetPct:72,current:146,cost:128,minMove:88,tv:108,dev:175,devRel:90,driftShare:80,amount:140,finalPct:72};
+const COL_WIDTHS_DEFAULT = {name:160,account:115,cnpj:176,tags:155,targetPct:92,current:194,cost:160,minMove:142,tv:108,dev:175,devRel:90,driftShare:80,amount:140,finalPct:72};
 function loadColWidths(){
-  try{ const s=localStorage.getItem("calclazy.colw"); if(s) return {...COL_WIDTHS_DEFAULT,...JSON.parse(s)}; }catch(e){}
+  try{ const s=localStorage.getItem("calclazy.colw"); if(s){ const v=JSON.parse(s); /* larguras antigas cortavam os valores */ [["cnpj",148],["targetPct",72],["current",146],["cost",128],["minMove",88]].forEach(([k,o])=>{ if(v[k]===o) delete v[k]; }); return {...COL_WIDTHS_DEFAULT,...v}; } }catch(e){}
   return {...COL_WIDTHS_DEFAULT};
 }
 let colWidths=loadColWidths();
@@ -1741,7 +1765,7 @@ async function doSave(){
         session.sha=sha2; session.fileExists=true; markDirty(false);
         toast("Salvo no GitHub");
       }catch(err2){ console.error(err2); setSync("dirty","falha ao salvar"); toast(err2.message||"Erro ao salvar","err"); }
-    }else{ console.error(err); setSync("dirty","falha ao salvar"); toast(err.message||"Erro ao salvar","err"); }
+    }else{ console.error(err); setSync("dirty","falha ao salvar"); toast(/PUT (409|422)/.test(err.message||"")?"Outra aba ou aparelho salvou depois que você abriu. Recarregue a página antes de salvar.":(err.message||"Erro ao salvar"),"err"); }
   }
 }
 $("btn-save").onclick=doSave;
@@ -1755,7 +1779,7 @@ function applyRebalance(){
     +`\n\nVocê poderá desfazer essa ação até fechar ou recarregar a página.`;
   if(!confirm(msg)) return;
   // Salva snapshot completo (incl. fundos) antes de mutar (permite desfazer)
-  lastApplySnapshot = JSON.stringify({ assets: state.assets.map(a=>({...a, funds:(a.funds||[]).map(f=>({...f}))})), cashFlow: state.cashFlow, pending: state.pending||0 });
+  lastApplySnapshot = JSON.stringify({ assets: state.assets.map(a=>({...a, funds:(a.funds||[]).map(f=>({...f}))})), cashFlow: state.cashFlow, pending: state.pending||0, history: state.history||[] });
   state.assets.forEach(a=>{
     const r=R.result[a.id];
     if(!r||Math.abs(r.amount)<0.005) return;
@@ -1776,11 +1800,12 @@ function undoRebalance(){
   const prev=JSON.parse(lastApplySnapshot);
   state.assets=prev.assets;
   state.cashFlow=prev.cashFlow; state.pending=prev.pending||0;
+  const dropped=(state.history||[]).length-prev.history.length; state.history=prev.history; // snapshots feitos depois já contavam esse movimento
   lastApplySnapshot=null;
   markDirty(true);
   fullRender();
   $("flow").value=state.cashFlow ? fmtBRL(state.cashFlow) : "";
-  toast("Rebalanceamento desfeito");
+  toast(dropped>0?"Desfeito, junto com o snapshot registrado depois":"Rebalanceamento desfeito");
 }
 function openOrderModal(){
   const R=computeRebalanceWrapped(state.assets, state.cashFlow);
@@ -2103,7 +2128,7 @@ function renderAR(){
   const pctOnBar={ id:"pctOnBar", afterDatasetsDraw(ch){ const c=ch.ctx, z=ch.scales.x.getPixelForValue(0); c.save(); c.font=rFont; c.textBaseline="middle";
     ch.getDatasetMeta(0).data.forEach((b,i)=>{ const x=rows[i], v=x.closed?null:roi(x.g,x.cost); if(v==null) return; c.fillStyle=x.g<0?"#f08a83":"#c3ced8"; c.textAlign=x.g<0?"right":"left"; c.fillText(sp(v),x.g<0?Math.min(b.x,z)-5:Math.max(b.x,z)+5,b.y); });
     c.restore(); } };
-  { const bx=$("chart-ar-result").parentNode, hh=rows.length*(small?18:15)+34; bx.style.minHeight=hh+"px"; if(window.innerWidth<=760) bx.style.height=hh+"px"; } // altura acompanha a quantidade de ativos
+  { const bx=$("chart-ar-result").parentNode, hh=rows.length*(small?18:15)+34; bx.style.minHeight=hh+"px"; bx.style.height=window.innerWidth<=760?hh+"px":""; } // altura acompanha a quantidade de ativos
   mk("chart-ar-result",{ type:"bar", data:{ labels:rows.map(x=>cut(x.name)), datasets:[{ data:rows.map(x=>x.g), backgroundColor:rows.map(x=>x.g<0?"#e5675f":"#14a392"), borderRadius:2, barPercentage:.8, categoryPercentage:.9 }] },
     options:{ responsive:true, maintainAspectRatio:false, indexAxis:"y", layout:{padding:{right:small?18:34}}, animation:{duration:300}, interaction:{mode:"nearest",axis:"y",intersect:false},
       scales:{ x:{ grace:small?"24%":"14%", ticks:{...tk,maxTicksLimit:6,callback:kfmt}, grid:{color:"#28333d"} }, y:{ ticks:{color:"#c3ced8",font:{size:small?10:10.5},autoSkip:false}, grid:{display:false} } },
@@ -2369,13 +2394,19 @@ $("btn-snapshot").onclick=()=>{
 
 $("btn-apply").onclick=applyRebalance;
 $("btn-undo").onclick=undoRebalance;
-$("btn-lock").onclick=()=>{ if(dirty && !confirm("Há alterações não salvas. Bloquear mesmo assim?")) return; session.key=null; session.token=null; session.unlocked=false; showGate(); init(); };
+$("btn-lock").onclick=()=>{ if(dirty && !confirm("Há alterações não salvas. Bloquear mesmo assim?")) return; session.key=null; session.token=null; session.unlocked=false; clearSession(); showGate(); init(); };
+/* bloquear apaga da página a senha digitada e a carteira aberta */
+function clearSession(){
+  destroyCharts(); state={ assets:[], cashFlow:0, history:[] }; lastApplySnapshot=null; expandedIds.clear(); activeFilters.clear(); _cdiIdx=null;
+  $("u-pass").value=""; $("flow").value=""; $("order-list").innerHTML=""; $("asset-toggles").innerHTML=""; $("ar-num").innerHTML="";
+  fullRender(); markDirty(false);
+}
 window.addEventListener("beforeunload", e=>{ if(dirty){ e.preventDefault(); e.returnValue=""; } });
 
 /* gate visibility helpers */
 function showGate(){ $("app").classList.add("hide"); $("gate").classList.remove("hide"); }
 function gatePane(id){ ["gate-connecting","gate-unlock","gate-setup"].forEach(p=>$(p).classList.toggle("hide",p!==id)); }
-function enterApp(){ $("gate").classList.add("hide"); $("app").classList.remove("hide");
+function enterApp(){ $("u-pass").value=""; $("gate").classList.add("hide"); $("app").classList.remove("hide");
   $("flow").value = state.cashFlow ? fmtBRL(state.cashFlow) : "";
   fullRender(); session.unlocked=true; markDirty(false);
   renderFxBtn(); updateFx(true); updateCdi();
@@ -2528,6 +2559,7 @@ $("o-retry").onclick=init;
 /* ---- column picker ---- */
 (function initColPicker(){
   const panel=$("colpicker");
+  panel.addEventListener("click",e=>e.stopPropagation()); // continua aberto ao marcar várias colunas
   COLS.forEach(c=>{
     const lbl=document.createElement("label");
     const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=visibleCols.has(c.id);
@@ -2545,11 +2577,11 @@ $("skip-all-cb").addEventListener("change", e=>{
 });
 initColResize();
 initColDragHeaders();
-let _colWidthsResizeRAF=null;
+let _colWidthsResizeRAF=null, _lastW=window.innerWidth;
 window.addEventListener("resize", ()=>{
   if(colResizing) return;
   if(_colWidthsResizeRAF) cancelAnimationFrame(_colWidthsResizeRAF);
-  _colWidthsResizeRAF=requestAnimationFrame(applyColWidths);
+  _colWidthsResizeRAF=requestAnimationFrame(()=>{ applyColWidths(); const w=window.innerWidth; if(w!==_lastW){ _lastW=w; if(_arCharts.length) renderAR(); } }); // girar o celular redesenha
 });
 
 /* ============================================================
@@ -2558,6 +2590,8 @@ window.addEventListener("resize", ()=>{
 let toastT;
 function toast(t,kind){ const e=$("toast"); e.textContent=t; e.className="toast show"+(kind==="err"?" err":""); clearTimeout(toastT); toastT=setTimeout(()=>e.className="toast"+(kind==="err"?" err":""),2600); }
 
+/* iPhone: evita o zoom automático ao tocar num campo (o zoom com os dedos continua) */
+if(/iP(hone|ad|od)/.test(navigator.userAgent)){ const m=document.querySelector('meta[name="viewport"]'); if(m) m.content+=",maximum-scale=1"; }
 init();
 </script>
 </body>
